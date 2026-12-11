@@ -3,6 +3,7 @@
   <name>RimNetGuard Mod Safety Check</name>
   <author>RimNetGuard</author>
   <packageId>rimnetguard.mod</packageId>
+  <url>https://github.com/bitdanger51/RimNetGuard</url>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
