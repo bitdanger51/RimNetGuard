@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>RimNetGuard.Hook</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <Target Name="CopyToGuard" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="..\RimNetGuard.Guard\bin\$(Configuration)\net10.0" />
+  </Target>
+</Project>

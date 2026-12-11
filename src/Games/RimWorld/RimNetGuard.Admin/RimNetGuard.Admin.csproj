@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 ships with Windows 10/11, so players need no extra runtime for the elevated part. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>RimNetGuard.Admin</AssemblyName>
+    <RootNamespace>RimNetGuard.Admin</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\ModGuard.Admin\ModGuard.Admin.csproj" />
+    <ProjectReference Include="..\..\..\ModGuard.Shared\ModGuard.Shared.csproj" />
+    <Compile Include="..\RimNetGuard.Guard\RimWorldEdition.cs" Link="RimWorldEdition.cs" />
+    <Compile Include="..\RimNetGuard.Guard\RimWorldLang.cs" Link="RimWorldLang.cs" />
+  </ItemGroup>
+</Project>
