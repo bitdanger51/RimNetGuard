@@ -6,6 +6,7 @@
 !/admintest/package.sh
 !/README.md
 !/.gitignore
+!/LICENSE
 bin/
 obj/
 *.user
