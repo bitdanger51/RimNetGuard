@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ModGuard.Core</AssemblyName>
+    <RootNamespace>ModGuard</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ModGuard.Shared\ModGuard.Shared.csproj" />
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="3.*" />
+  </ItemGroup>
+</Project>

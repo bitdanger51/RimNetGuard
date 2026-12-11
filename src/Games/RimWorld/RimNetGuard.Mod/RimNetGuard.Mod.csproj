@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>RimNetGuard.Mod</AssemblyName>
+    <RootNamespace>RimNetGuard.Workshop</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GameDir Condition="'$(GameDir)' == ''">D:\SteamLibrary\steamapps\common\RimWorld</GameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" HintPath="$(GameDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="UnityStubs" HintPath="$(GameDir)\UnityStubs.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\ModGuard.Shared\Lang.cs" Link="Lang.cs" />
+    <Compile Include="..\..\..\ModGuard.Shared\Edition.cs" Link="Edition.cs" />
+    <Compile Include="..\RimNetGuard.Guard\RimWorldLang.cs" Link="RimWorldLang.cs" />
+    <Compile Include="..\RimNetGuard.Guard\RimWorldEdition.cs" Link="RimWorldEdition.cs" />
+  </ItemGroup>
+  <!-- Also ships in the guard folder, so the guard recognises the mod's own files. -->
+  <Target Name="CopyToGuard" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="..\RimNetGuard.Guard\bin\$(Configuration)\net10.0" />
+  </Target>
+</Project>

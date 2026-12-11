@@ -1,0 +1,13 @@
+# Only source, the build script and docs are tracked
+/*
+!/src/
+!/admintest/
+/admintest/*
+!/admintest/package.sh
+!/README.md
+!/.gitignore
+bin/
+obj/
+*.user
+.vs/
+test-mode.txt

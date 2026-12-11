@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>RimNetGuard Mod Safety Check</name>
+  <author>RimNetGuard</author>
+  <packageId>rimnetguard.mod</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <description>在所有 mod 加载之前检查它们，自动关掉会联网、会在游戏外运行别的程序这类明显危险的 mod。
+
+订阅并启用后，守卫还不会工作。请在“选项 > 模组设置 > RimNetGuard 模组安全检查”里点“一键安装”，页面上写明了安装会做什么。不需要管理员权限。
+
+只支持 RimWorld 1.7 的 Windows 版。
+
+Checks mods before they load and automatically turns off clearly risky mods, such as those that connect to the internet or run other programs outside the game.
+
+Subscribing and enabling this mod is not enough to start the guard. Click “Install now” under “Options > Mod Settings > RimNetGuard Mod Safety Check”. The page explains what the installation does. Administrator permission is not needed.
+
+Supports the Windows version of RimWorld 1.7 only.
+
+Проверяет моды до их загрузки и автоматически отключает явно опасные моды, например подключающиеся к интернету или запускающие другие программы вне игры.
+
+Одной подписки и включения мода недостаточно, чтобы запустить защиту. Нажмите «Установить» в разделе «Настройки > Настройки модов > RimNetGuard — проверка безопасности модов». На странице описано, что делает установка. Права администратора не нужны.
+
+Поддерживается только версия RimWorld 1.7 для Windows.
+
+Modの読み込み前に確認し、インターネットに接続したりゲーム外で別のプログラムを実行したりする明らかに危険なModを自動でオフにします。
+
+このModを登録して有効にするだけではGuardは動作しません。「オプション > Mod設定 > RimNetGuard Mod安全チェック」で「今すぐインストール」をクリックしてください。ページにインストール内容が説明されています。管理者権限は不要です。
+
+Windows版RimWorld 1.7のみ対応しています。</description>
+</ModMetaData>

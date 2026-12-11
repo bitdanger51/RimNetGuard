@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>RimNetGuard.Ui</AssemblyName>
+    <RootNamespace>RimNetGuard.Ui</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GameDir Condition="'$(GameDir)' == ''">D:\SteamLibrary\steamapps\common\RimWorld</GameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RimNetGuard.Guard\RimNetGuard.Guard.csproj" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(GameDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="UnityStubs" HintPath="$(GameDir)\UnityStubs.dll" Private="false" />
+  </ItemGroup>
+  <!-- Ships inside the guard folder, next to RimNetGuard.dll. -->
+  <Target Name="CopyToGuard" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="..\RimNetGuard.Guard\bin\$(Configuration)\net10.0" />
+  </Target>
+</Project>
