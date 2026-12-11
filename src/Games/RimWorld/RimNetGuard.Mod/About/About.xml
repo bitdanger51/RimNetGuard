@@ -7,27 +7,80 @@
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
-  <description>在所有 mod 加载之前检查它们，自动关掉会联网、会在游戏外运行别的程序这类明显危险的 mod。
+  <description>RimNetGuard 模组安全检查
 
-订阅并启用后，守卫还不会工作。请在“选项 > 模组设置 > RimNetGuard 模组安全检查”里点“一键安装”，页面上写明了安装会做什么。不需要管理员权限。
+【背景】
+从 1.7 开始，RimWorld 运行在 .NET 上。mod 带的程序文件（DLL）和游戏本身权限完全一样：能联网、能运行别的程序、能读写你电脑上的文件。创意工坊不会审查 mod 的代码，一个做坏事的 mod 从外表上和正常 mod 看不出区别。
+RimNetGuard 的思路很简单：游戏 mod 只需要改游戏，不需要做游戏以外的事。守卫在所有 mod 加载之前先运行，检查每个 mod 的程序文件，把会做游戏以外危险事情的 mod 关掉。
 
-只支持 RimWorld 1.7 的 Windows 版。
+【会关掉哪些 mod】（普通模式）
+- 会连接网络
+- 会在游戏外运行别的程序，或往别的程序里注入代码
+- 会加载藏起来的程序，或藏着别的程序
+- 会联网并在运行时生成新代码
+- 会让程序开机自动运行，或往系统文件夹里写东西
+- 会改动你的创意工坊订阅
+- 会调用 COM、WMI、PowerShell 这类系统接口
+- 冒充官方内容，或和别的 mod 用了一样的身份
+其他可疑但不明显危险的行为只列在页面上，不会关掉 mod。
 
-Checks mods before they load and automatically turns off clearly risky mods, such as those that connect to the internet or run other programs outside the game.
+【怎么检查】
+- 只读取文件内容，被检查的程序不会被加载或运行。
+- 只检查你启用的 mod，以及这一版游戏实际会加载的文件夹。
+- 结果会缓存，平时只多几秒，第一次会久一点。
+- 关掉 mod 之前会备份模组列表（保留最近 20 份）。
+- 游戏运行时不能再启动别的程序。你信任的 mod 要打开网页、文件夹或文档时，由守卫在游戏外代为打开。
 
-Subscribing and enabling this mod is not enough to start the guard. Click “Install now” under “Options > Mod Settings > RimNetGuard Mod Safety Check”. The page explains what the installation does. Administrator permission is not needed.
+【使用方法】
+1. 订阅并启用这个 mod。只启用的话，它只是个普通 mod，什么都不检查。
+2. 在“选项 &gt; 模组设置 &gt; RimNetGuard 模组安全检查”里点“一键安装”，然后重启游戏。不需要管理员权限。
+3. 之后每次打开游戏，守卫都会先检查。只有出现变化时才弹一次窗口，比如这次新关掉了 mod，或者你刚信任了某个 mod。
+4. 被关掉的 mod 都列在这个页面里，写明原因。确定没问题的，可以点“重新打开”或“信任它”。
 
-Supports the Windows version of RimWorld 1.7 only.
+【信任】
+信任按“mod ID + 全部程序文件的指纹”记录。mod 更新或程序文件有任何变化，之前的信任就失效，守卫会重新检查。新的信任要在桌面弹出的确认窗口里点“是”才生效，防止 mod 偷偷给自己加信任。
 
-Проверяет моды до их загрузки и автоматически отключает явно опасные моды, например подключающиеся к интернету или запускающие другие программы вне игры.
+【两种模式】
+- 普通模式（推荐）：只关明显危险的 mod，不需要管理员权限，基本不打扰你。
+- 进阶模式（需要点一次 Windows 的确认）：所有可疑的 mod 都先关掉，由你决定；很多 mod 依赖的库会单独问你信不信任。游戏文件夹会被锁定，mod 和其他程序都改不了游戏文件和守卫的启动设置。系统后台监视会在游戏运行时盯着：如果有 mod 读取浏览器密码、Steam/Discord/Telegram 登录信息、加密货币钱包、Windows 保存的密码或服务器登录信息，立刻结束游戏。Steam 更新 RimWorld 之前，要先在页面上点“允许 Steam 更新”。
 
-Одной подписки и включения мода недостаточно, чтобы запустить защиту. Нажмите «Установить» в разделе «Настройки > Настройки модов > RimNetGuard — проверка безопасности модов». На странице описано, что делает установка. Права администратора не нужны.
+【更新和卸载】
+- 这个 mod 在创意工坊更新后，关掉游戏时守卫会自动更新自己。Steam 更新游戏把启动设置改回去时，下次登录 Windows 会自动补上，游戏里也会提示修复。
+- 不想用了：在同一页点“卸载守卫”，或在开始菜单、Windows“设置 &gt; 应用”里卸载，然后再取消订阅。守卫的文件、启动设置和系统入口都会删干净。
+- 会保留的：存档 Config 文件夹里的 RimNetGuard 文件夹（报告、信任列表、模组列表备份），重新安装时会读回；被关掉的 mod 保持关闭。
+- 顺序弄反也没关系：先取消订阅、手动删了守卫文件夹、先卸载或移动了游戏，游戏照样能打开，守卫照样能卸载干净。
 
-Поддерживается только версия RimWorld 1.7 для Windows.
+【隐私】
+守卫不联网，不上传任何东西，所有检查和记录都留在你自己的电脑上。
 
-Modの読み込み前に確認し、インターネットに接続したりゲーム外で別のプログラムを実行したりする明らかに危険なModを自動でオフにします。
+【局限】
+- 静态检查不能保证发现所有恶意代码。它是额外的一层保护，不能代替杀毒软件。
+- 普通模式会关掉所有联网的 mod，包括正常的在线翻译、联机类 mod，需要的话自己重新打开。
+- 只支持 RimWorld 1.7 的 Windows 版。
 
-このModを登録して有効にするだけではGuardは動作しません。「オプション > Mod設定 > RimNetGuard Mod安全チェック」で「今すぐインストール」をクリックしてください。ページにインストール内容が説明されています。管理者権限は不要です。
+开源（MIT 协议）：https://github.com/bitdanger51/RimNetGuard
 
-Windows版RimWorld 1.7のみ対応しています。</description>
+————————
+
+RimNetGuard Mod Safety Check
+
+[Background] Since 1.7, RimWorld runs on .NET, and mod DLLs have the same rights as the game: they can go online, start programs and read your files. The Workshop does not review mod code. A game mod only needs to change the game, so RimNetGuard runs before any mod loads, reads every enabled mod's program files without running them, and turns off mods that do dangerous things outside the game.
+
+[Turned off in Normal mode] connecting to the internet; starting or injecting into other programs; loading or carrying hidden programs; generating code at runtime while online; starting with Windows or writing to system folders; changing Workshop subscriptions; COM/WMI/PowerShell; impersonating official content or another mod's ID. Other suspicious things are only listed. While the game runs it can't start other programs; links and documents from trusted mods are opened by the guard.
+
+[How to use] Subscribe and enable, then click "Install now" in Options &gt; Mod Settings &gt; RimNetGuard Mod Safety Check and restart. No admin rights needed. It only pops up when something changed. Turned-off mods are listed with the reason; click "Turn back on" or "Trust". Your mod list is backed up first. Trust is tied to fingerprints of all the mod's program files, expires when they change, and needs a "Yes" on a desktop prompt.
+
+[Advanced mode] One Windows confirmation. All suspicious mods stay off until you decide; the game folder is locked; the game is closed at once if a mod reads browser passwords, Steam/Discord/Telegram sign-ins, crypto wallets, Windows or server credentials. Click "Allow Steam update" before Steam updates RimWorld.
+
+[Uninstall] "Uninstall guard" on the same page (or Start menu / Settings &gt; Apps), then unsubscribe. Everything is removed except the RimNetGuard folder in your save Config folder, which is read back on reinstall. Turned-off mods stay off. Doing it in the wrong order still works.
+
+[Privacy and limits] The guard never goes online and uploads nothing. Static checks can't catch everything; it adds a layer, it doesn't replace antivirus. Normal mode also turns off legitimate online mods (e.g. online translation); turn them back on if needed. Windows, RimWorld 1.7 only.
+
+————————
+
+RimNetGuard проверяет моды до их загрузки и отключает моды, которые делают опасные вещи вне игры. Нажмите «Установить» в «Настройки &gt; Настройки модов &gt; RimNetGuard — проверка безопасности модов». Подробности — на странице мода в игре и на GitHub.
+
+————————
+
+RimNetGuardは読み込み前にModを確認し、ゲーム外で危険なことをするModを無効にします。「オプション &gt; Mod設定 &gt; RimNetGuard Mod安全チェック」で「今すぐインストール」をクリックしてください。詳細はゲーム内の設定ページとGitHubをご覧ください。</description>
 </ModMetaData>
