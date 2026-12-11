@@ -50,6 +50,9 @@ RimNetGuard 的思路很简单：游戏 mod 只需要改游戏，不需要做游
 - 会保留的：存档 Config 文件夹里的 RimNetGuard 文件夹（报告、信任列表、模组列表备份），重新安装时会读回；被关掉的 mod 保持关闭。
 - 顺序弄反也没关系：先取消订阅、手动删了守卫文件夹、先卸载或移动了游戏，游戏照样能打开，守卫照样能卸载干净。
 
+【文件校验】
+每个版本全部程序文件的 SHA-256 和 MD5 都发布在 GitHub Releases 的 checksums.txt 里，核对方法见 GitHub 上的说明。
+
 【隐私】
 守卫不联网，不上传任何东西，所有检查和记录都留在你自己的电脑上。
 
@@ -73,6 +76,8 @@ RimNetGuard Mod Safety Check
 [Advanced mode] One Windows confirmation. All suspicious mods stay off until you decide; the game folder is locked; the game is closed at once if a mod reads browser passwords, Steam/Discord/Telegram sign-ins, crypto wallets, Windows or server credentials. Click "Allow Steam update" before Steam updates RimWorld.
 
 [Uninstall] "Uninstall guard" on the same page (or Start menu / Settings &gt; Apps), then unsubscribe. Everything is removed except the RimNetGuard folder in your save Config folder, which is read back on reinstall. Turned-off mods stay off. Doing it in the wrong order still works.
+
+[Verify files] SHA-256/MD5 of every program file are in checksums.txt on GitHub Releases; the README explains how to check.
 
 [Privacy and limits] The guard never goes online and uploads nothing. Static checks can't catch everything; it adds a layer, it doesn't replace antivirus. Normal mode also turns off legitimate online mods (e.g. online translation); turn them back on if needed. Windows, RimWorld 1.7 only.
 

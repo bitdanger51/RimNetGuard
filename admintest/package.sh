@@ -31,3 +31,5 @@ cp $ROOT/src/Games/RimWorld/RimNetGuard.Mod/bin/Release/net10.0/RimNetGuard.Mod.
 cp -r $D/RimNetGuard/. $M/Installer/
 rm -f $M/Installer/使用说明.txt
 du -sh $M
+bash "$ROOT/admintest/checksums.sh" "$M" "$D/checksums.txt"
+cd $D/RimNetGuard-Mod && powershell -NoProfile -Command "Compress-Archive -Path RimNetGuard -DestinationPath ../RimNetGuard-Mod.zip -Force"
