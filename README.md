@@ -32,3 +32,7 @@ A mod safety guard for RimWorld 1.7 (Windows). Before any mod loads, it statical
 ```bash
 bash admintest/package.sh   # 编译全部项目，输出到 dist/
 ```
+
+## 协议 License
+
+MIT，见 [LICENSE](LICENSE)。
