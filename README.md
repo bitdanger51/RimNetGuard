@@ -148,6 +148,29 @@ RimWorld 1.7から、ゲームは.NET上で動き、ModのDLLはゲーム本体�
 
 アンインストール：同じページの「Guardをアンインストール」をクリックしてから登録を解除します。レポートと信頼リストはConfigフォルダーに残ります。Guardはインターネットに接続せず、何も送信しません。ウイルス対策ソフトの代わりではなく、追加の保護です。Windows版RimWorld 1.7のみ対応しています。
 
+## 文件校验 Verify files
+
+每个 [Release](https://github.com/bitdanger51/RimNetGuard/releases) 都附有 `checksums.txt`，列出创意工坊 mod 里每个程序文件的 SHA-256 和 MD5（以 SHA-256 为准，MD5 只作方便对照）。About 文件夹里只有文字和图片，不在清单里。
+
+Every [release](https://github.com/bitdanger51/RimNetGuard/releases) has a `checksums.txt` with the SHA-256 and MD5 of every program file in the Workshop mod (rely on SHA-256; MD5 is only for convenience). The About folder only holds text and images and is not listed.
+
+**一键核对 / One-step check**：在 PowerShell 里进入 mod 文件夹（创意工坊版在 `steamapps\workshop\content\294100\3854384593`），运行下面这行。输出 `ALL OK` 表示和最新版完全一致；`MISMATCH` 后面是对不上的文件。
+Open PowerShell in the mod folder (Workshop copy: `steamapps\workshop\content\294100\3854384593`) and run the line below. `ALL OK` means every file matches the latest release; `MISMATCH` lists the files that differ.
+
+```powershell
+$c=(New-Object Net.WebClient).DownloadString('https://github.com/bitdanger51/RimNetGuard/releases/latest/download/checksums.txt'); $bad=@($c -split "`n" | ?{$_ -match '^[0-9a-f]{64}'} | ?{ $h,$m,$f=$_.Trim() -split '\s+',3; (Get-FileHash -LiteralPath $f).Hash -ne $h }); if($bad.Count){'MISMATCH: '+($bad -join '; ')}else{'ALL OK'}
+```
+
+**手动核对单个文件 / Check one file by hand**：
+
+```powershell
+Get-FileHash Installer\guard\RimNetGuard.dll              # SHA-256
+certutil -hashfile Installer\guard\RimNetGuard.dll MD5    # MD5
+```
+
+如果 Steam 刚更新了这个 mod 而 Release 还没跟上（或反过来），会对不上；请对照同一版本的 Release。
+A mismatch can also mean the Workshop item and the latest release are different versions; compare with the release of the same version.
+
 ## 结构
 
 | 目录 | 内容 |
