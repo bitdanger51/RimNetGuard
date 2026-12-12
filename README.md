@@ -4,6 +4,8 @@ RimWorld 1.7（Windows）模组安全检查 · Mod safety check for RimWorld 1.7
 
 [中文](#中文) · [English](#english) · [Русский](#русский) · [日本語](#日本語)
 
+**安装说明 Install guide:** [中文](docs/INSTALL.md) · [English](docs/INSTALL.en.md)
+
 ## 中文
 
 ### 背景
