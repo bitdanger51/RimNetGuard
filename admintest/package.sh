@@ -21,7 +21,7 @@ printf '%s\r\n' "RimNetGuard 模组安全检查" "" \
   "想要更强的保护，点“安装进阶模式”，在弹出的 Windows 确认窗口点“是”。" \
   "以后想查看、切换模式或卸载，在开始菜单里找“RimNetGuard 模组安全检查”。" \
   "也可以在 Windows 的“设置 > 应用”里卸载。" > $D/RimNetGuard/使用说明.txt
-cd $D && powershell -NoProfile -Command "Compress-Archive -Path RimNetGuard -DestinationPath RimNetGuard.zip -Force"
+cd $D && /c/Windows/System32/tar.exe -a -c -f RimNetGuard.zip RimNetGuard
 ls -la $D; du -sh $D/RimNetGuard
 # Workshop mod: dist/RimNetGuard-Mod/RimNetGuard (About, the install page, and the same program + guard under Installer/)
 M=$D/RimNetGuard-Mod/RimNetGuard
@@ -32,4 +32,4 @@ cp -r $D/RimNetGuard/. $M/Installer/
 rm -f $M/Installer/使用说明.txt
 du -sh $M
 bash "$ROOT/admintest/checksums.sh" "$M" "$D/checksums.txt"
-cd $D/RimNetGuard-Mod && powershell -NoProfile -Command "Compress-Archive -Path RimNetGuard -DestinationPath ../RimNetGuard-Mod.zip -Force"
+cd $D/RimNetGuard-Mod && /c/Windows/System32/tar.exe -a -c -f ../RimNetGuard-Mod.zip --exclude PublishedFileId.txt RimNetGuard
