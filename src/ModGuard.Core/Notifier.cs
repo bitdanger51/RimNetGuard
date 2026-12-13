@@ -64,6 +64,8 @@ public static class Notifier
     {
         var lines = new List<string>();
         if (c == null) return lines;
+        var ruleOrder = new[] { "network", "process", "url", "memload", "dyncode", "workshop", "sysdir", "persistence", "inject", "com", "wmi", "powershell" };
+        var visibleRules = new HashSet<string>(ruleOrder, StringComparer.Ordinal);
         if (c.HasProfile && c.ChangedPercent.HasValue)
             lines.Add(c.ChangedPercent.Value == 0
                 ? Lang.T("这次更新几乎没改代码（不到 1%）", "This update barely changed its code (under 1%)",
@@ -73,8 +75,10 @@ public static class Notifier
                     $"В этом обновлении изменилось около {c.ChangedPercent.Value}% всего кода",
                     $"今回の更新でコード全体の約{c.ChangedPercent.Value}%が変わりました"));
 
-        foreach (var r in c.Rules.Where(r => r.Now > 0 || r.Before > 0))
+        foreach (var rule in ruleOrder)
         {
+            var r = c.Rules.FirstOrDefault(r => r.Rule == rule && (r.Now > 0 || r.Before > 0));
+            if (r == null) continue;
             if (!c.HasProfile)
             {
                 lines.Add(Lang.T($"{Plain(r.Rule)}：现在 {r.Now} 处",
@@ -110,6 +114,34 @@ public static class Notifier
                 $"{Plain(r.Rule)}: {before} при доверии, сейчас {r.Now}{ruExtra}",
                 $"{Plain(r.Rule)}：信頼時 {before} 件、現在 {r.Now} 件{jaExtra}"));
         }
+        if (c.HasProfile)
+        {
+            var hiddenRules = c.Rules.Where(r => !visibleRules.Contains(r.Rule)).ToList();
+            int changed = hiddenRules.Sum(r => r.Changed);
+            int added = hiddenRules.Sum(r => r.Added);
+            int removed = hiddenRules.Sum(r => r.Removed);
+            var zh = new List<string>();
+            var en = new List<string>();
+            var ru = new List<string>();
+            var ja = new List<string>();
+            if (changed > 0)
+            {
+                zh.Add($"改了 {changed} 处"); en.Add($"{changed} changed"); ru.Add($"изменено {changed}"); ja.Add($"変更 {changed} 件");
+            }
+            if (added > 0)
+            {
+                zh.Add($"新增 {added} 处"); en.Add($"{added} new"); ru.Add($"добавлено {added}"); ja.Add($"追加 {added} 件");
+            }
+            if (removed > 0)
+            {
+                zh.Add($"去掉 {removed} 处"); en.Add($"{removed} removed"); ru.Add($"удалено {removed}"); ja.Add($"削除 {removed} 件");
+            }
+            if (changed + added + removed > 0)
+                lines.Add(Lang.T($"其他可疑的地方：{string.Join("，", zh)}",
+                    $"Other suspicious parts: {string.Join(", ", en)}",
+                    $"Другие подозрительные части: {string.Join(", ", ru)}",
+                    $"その他の不審な箇所：{string.Join("、", ja)}"));
+        }
         if (c.RelatedChanged + c.RelatedAdded > 0)
         {
             var zh = new List<string>();
@@ -129,9 +161,10 @@ public static class Notifier
                 $"Код, который их использует: {string.Join(", ", ru)}",
                 $"これらを使うコード：{string.Join("、", ja)}"));
         }
-        if (c.NewRules.Count > 0)
+        var newRules = c.NewRules.Where(visibleRules.Contains).Select(Plain).Distinct().ToList();
+        if (newRules.Count > 0)
         {
-            var rules = string.Join(Lang.T("、", ", ", ", ", "、"), c.NewRules.Select(Plain).Distinct());
+            var rules = string.Join(Lang.T("、", ", ", ", ", "、"), newRules);
             lines.Add(Lang.T($"多了信任时没有的能力：{rules}", $"New since you trusted it: {rules}",
                 $"Новые возможности с момента доверия: {rules}", $"信頼した時になかった機能：{rules}"));
         }
