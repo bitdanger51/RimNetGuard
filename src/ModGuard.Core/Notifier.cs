@@ -161,7 +161,7 @@ public static class Notifier
                 $"Код, который их использует: {string.Join(", ", ru)}",
                 $"これらを使うコード：{string.Join("、", ja)}"));
         }
-        var newRules = c.NewRules.Where(visibleRules.Contains).Select(Plain).Distinct().ToList();
+        var newRules = c.NewRules.Select(Plain).Distinct().ToList();
         if (newRules.Count > 0)
         {
             var rules = string.Join(Lang.T("、", ", ", ", ", "、"), newRules);
