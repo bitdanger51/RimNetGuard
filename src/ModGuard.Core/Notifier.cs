@@ -200,6 +200,11 @@ public static class Notifier
             "Advice: the suspicious parts did not change. If you still need it, you can trust it again.",
             "Совет: подозрительные части не изменились. Если мод вам нужен, ему можно снова доверять.",
             "おすすめ：不審な部分に変化はありません。必要であれば、もう一度信頼できます。"),
+        "yellow" when c.Rules.All(r => r.Changed == 0 && r.Added == 0) && c.RelatedChanged == 0 && c.RelatedAdded == 0 =>
+            Lang.T("建议：能比较的可疑部分没有变化，但有些地方没法逐处比较。了解这次更新的话可以重新信任，拿不准就先保持关闭。",
+            "Advice: the suspicious parts that can be compared did not change, but some cannot be compared. Trust it again if you know what this update did; if unsure, leave it off.",
+            "Совет: подозрительные части, которые можно сравнить, не изменились, но некоторые сравнить нельзя. Доверяйте моду снова, только если знаете, что изменилось; если сомневаетесь, оставьте его выключенным.",
+            "おすすめ：比較できる不審な部分に変化はありませんが、比較できない部分があります。更新内容が分かる場合は再び信頼し、迷ったらオフのままにしてください。"),
         "yellow" => Lang.T("建议：可疑的部分有改动，但没有新的能力。了解这次更新的话可以重新信任，拿不准就先保持关闭。",
             "Advice: the suspicious parts changed, but it gained no new abilities. Trust it again if you know what this update did; if unsure, leave it off.",
             "Совет: подозрительные части изменились, но новых возможностей не появилось. Доверяйте моду снова, только если знаете, что изменилось; если сомневаетесь, оставьте его выключенным.",
