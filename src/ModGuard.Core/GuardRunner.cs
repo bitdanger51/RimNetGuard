@@ -684,6 +684,7 @@ public static class GuardRunner
                     var name = byId.TryGetValue(id, out var mod) ? mod.Mod.Name : id;
                     sb.AppendLine($"  {name} [{id}]  {change.Level}");
                     foreach (var line in Notifier.ChangeLines(change)) sb.AppendLine("    " + line);
+                    sb.AppendLine("    " + Notifier.ChangeVerdict(change));
                 }
             }
             finally { Lang.Current = language; }
