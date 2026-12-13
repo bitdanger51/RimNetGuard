@@ -121,7 +121,7 @@ namespace ModGuard.Admin
                 info.Text = Program.Text(AdminMessage.NormalInstalled, normal, AdvancedDetails);
                 Add(Lang.T("开启进阶保护", "Turn on advanced mode", "Включить расширенный режим", "進階モードを有効にする"), () => { Elevate($"install --game {Q(normal)} --from {Q(packaged ?? Program.LocalGuardDir)}"); return false; });
                 if (packaged != null) Add(Lang.T("更新守卫", "Update guard", "Обновить защитник", "Guardを更新"), () => { Program.Setup(normal, packaged); return false; });
-                Add(Lang.T("卸载", "Uninstall", "Удалить", "アンインストール"), () => Program.Remove() == 0);
+                Add(Lang.T("卸载", "Uninstall", "Удалить", "アンインストール"), () => Program.Remove(normal) == 0);
             }
             else
             {

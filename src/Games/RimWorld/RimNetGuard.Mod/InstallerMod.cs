@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Win32;
 using ModGuard;
 using RimNetGuard;
 using RimWorld;
@@ -12,6 +13,7 @@ namespace RimNetGuard.Workshop;
 public sealed class InstallerMod : Verse.Mod
 {
     static readonly (bool GuardLoaded, bool Normal, bool Advanced) Session = DetectSession();
+    static readonly bool Leftovers = DetectLeftovers();
     Vector2 scroll;
     float viewHeight = 600f;
     string result;
@@ -31,6 +33,41 @@ public sealed class InstallerMod : Verse.Mod
             AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "ModGuard.Core"),
             !advanced && File.Exists(Path.Combine(localRoot, "normal.txt")),
             advanced);
+    }
+
+    static bool DetectLeftovers()
+    {
+        if (Session.Normal || Session.Advanced) return false;
+        var edition = RimWorldEdition.Create();
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                using var apps = Registry.CurrentUser.OpenSubKey(edition.AppsKey);
+                if (apps != null) return true;
+            }
+            catch { }
+            try
+            {
+                using var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+                if (run?.GetValue(edition.ProductName) != null) return true;
+            }
+            catch { }
+        }
+        try
+        {
+            var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            if (new[] { edition.TitleZh, edition.TitleEn, edition.TitleRu, edition.TitleJa }
+                .Any(title => File.Exists(Path.Combine(programs, title + ".lnk")))) return true;
+        }
+        catch { }
+        try
+        {
+            var game = Path.GetDirectoryName(Environment.ProcessPath);
+            if (!string.IsNullOrEmpty(game) && File.Exists(Path.Combine(game, edition.StubFileName))) return true;
+        }
+        catch { }
+        return false;
     }
 
     static bool GuardRunning => Session.GuardLoaded;
@@ -56,8 +93,13 @@ public sealed class InstallerMod : Verse.Mod
     void RepairAndRestart()
     {
         var edition = RimWorldEdition.Create();
-        var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            edition.LocalRootName, "app", edition.AdminExeName);
+        var localRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), edition.LocalRootName);
+        if (Session.Normal && !File.Exists(Path.Combine(localRoot, "guard", "RimNetGuard.dll")))
+        {
+            Install();
+            return;
+        }
+        var exe = Path.Combine(localRoot, "app", edition.AdminExeName);
         if (!File.Exists(exe))
         {
             result = Lang.T("管理程序没有找到。请点本页的“一键安装”。",
@@ -103,6 +145,11 @@ public sealed class InstallerMod : Verse.Mod
                     "Защитник установлен, но не запустился в этом сеансе; моды не проверены.", "Guardはインストールされていますが、今回は起動せず、Modは確認されていません。")
                 : Lang.T("进阶保护已经装好，但这一局守卫没有运行，mod 没有经过检查。", "Advanced protection is installed, but the guard did not run this session; mods were not checked.",
                     "Расширенная защита установлена, но защитник не запустился в этом сеансе; моды не проверены.", "進階保護はインストールされていますが、今回はGuardが起動せず、Modは確認されていません。"), Red);
+        if (Leftovers)
+            Para(ref y, w, Lang.T("上次卸载没有完成，或者守卫的文件被手动删掉了，电脑上还留着一些守卫的设置。点“清理残留”可以删干净；想继续用守卫，点“一键安装”就行。",
+                "The last uninstall may not have finished, or some guard files may have been deleted by hand. A few settings are still on this computer. Choose “Clean up leftovers” to remove them, or “Install now” to keep using the guard.",
+                "Возможно, удаление не завершилось или файлы защитника удалили вручную. На компьютере остались настройки. Нажмите «Удалить остатки», чтобы убрать их, или «Установить», чтобы продолжить пользоваться защитником.",
+                "前回のアンインストールが完了しなかったか、Guardのファイルが手動で削除されたため、設定が一部残っています。「残りを削除」で消すか、Guardを使い続ける場合は「今すぐインストール」を選んでください。"), Red);
         Para(ref y, w, Lang.T("守卫还没有开始工作", "The guard is not running yet", "Защитник ещё не работает", "Guardはまだ動作していません"), Color.white, GameFont.Medium);
         Para(ref y, w, Lang.T("现在它只是一个普通的 mod，不检查也不关掉任何 mod。点下面的“一键安装”，从下次打开游戏开始：",
             "Right now this is just a normal mod. It does not check or turn off other mods. Choose “Install now” below. Starting next time you open the game:",
@@ -138,10 +185,75 @@ public sealed class InstallerMod : Verse.Mod
         viewHeight = y + 8f;
         var installLabel = Lang.T("一键安装", "Install now", "Установить", "今すぐインストール");
         var buttonWidth = Math.Max(220f, Text.CalcSize(installLabel).x + 32f);
-        if (Widgets.ButtonText(new Rect(inRect.xMax - buttonWidth, inRect.yMax - 40f, buttonWidth, 36f), installLabel)) Install();
+        var installRect = new Rect(inRect.xMax - buttonWidth, inRect.yMax - 40f, buttonWidth, 36f);
+        if (!Session.GuardLoaded && (Session.Normal || Session.Advanced || Leftovers))
+        {
+            var uninstallLabel = Session.Normal || Session.Advanced
+                ? Lang.T("卸载守卫", "Uninstall guard", "Удалить защитник", "Guardをアンインストール")
+                : Lang.T("清理残留", "Clean up leftovers", "Удалить остатки", "残りを削除");
+            var uninstallWidth = Math.Max(220f, Text.CalcSize(uninstallLabel).x + 32f);
+            var uninstallRect = new Rect(installRect.x - uninstallWidth - 8f, installRect.y, uninstallWidth, installRect.height);
+            if (Widgets.ButtonText(uninstallRect, uninstallLabel))
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(UninstallConfirmationText(), StartUninstall, destructive: true));
+        }
+        if (Widgets.ButtonText(installRect, installLabel)) Install();
         Text.Font = GameFont.Small;
         GUI.color = Color.white;
     }
+
+    string UninstallConfirmationText() =>
+        (Current.ProgramState == ProgramState.Playing
+            ? Lang.T("没有存档的进度会丢失。\n\n", "Unsaved progress will be lost.\n\n", "Несохранённый прогресс будет потерян.\n\n", "保存していない進行状況は失われます。\n\n")
+            : "") +
+        Lang.T("游戏会先关闭，然后守卫会再问你一次。卸载后守卫不再检查 mod；守卫关掉的 mod 不会自动打开。",
+            "The game will close first, then the guard will ask you again. After uninstalling, the guard will no longer check mods; mods turned off by the guard will not turn back on automatically.",
+            "Сначала игра закроется, затем защитник ещё раз спросит вас. После удаления защитник перестанет проверять моды; отключённые им моды не включатся автоматически.",
+            "ゲームが先に終了し、その後Guardがもう一度確認します。アンインストール後、GuardはModを確認しなくなり、GuardがオフにしたModも自動では再び有効になりません。") +
+        (Session.Advanced
+            ? Lang.T("\n\n然后 Windows 会弹出“是否允许”的窗口，请点“是”，游戏文件夹会恢复成原来的样子。",
+                "\n\nWindows will then ask for permission; choose “Yes”. The game folder will be restored.",
+                "\n\nЗатем Windows запросит разрешение — нажмите «Да». Папка игры вернётся в исходное состояние.",
+                "\n\n続いてWindowsが許可を求めるので「はい」を選んでください。ゲームフォルダーは元に戻ります。")
+            : "") +
+        Lang.T("\n\n确定要卸载吗？", "\n\nUninstall?", "\n\nУдалить программу?", "\n\nアンインストールしますか？");
+
+    void StartUninstall()
+    {
+        try
+        {
+            var edition = RimWorldEdition.Create();
+            var exe = Session.Advanced
+                ? Path.Combine(edition.AdminRoot, "admin", edition.AdminExeName)
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    edition.LocalRootName, "app", edition.AdminExeName);
+            if (!File.Exists(exe)) exe = Path.Combine(Installer, "RimNetGuard.Admin.exe");
+            if (!File.Exists(exe))
+            {
+                result = IncompleteFilesMessage();
+                return;
+            }
+            var start = new ProcessStartInfo(exe)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(exe),
+            };
+            foreach (var arg in new[] { "switch", "uninstall", Path.GetDirectoryName(Environment.ProcessPath), "--config", GenFilePaths.ConfigFolderPath })
+                start.ArgumentList.Add(arg);
+            Process.Start(start);
+            Root.Shutdown();
+        }
+        catch (Exception e)
+        {
+            result = Lang.T("卸载没有成功：" + e.Message, "Uninstall failed: " + e.Message,
+                "Не удалось удалить программу: " + e.Message, "アンインストールに失敗しました：" + e.Message);
+        }
+    }
+
+    static string IncompleteFilesMessage() =>
+        Lang.T("这个 mod 的文件不完整。请在创意工坊里取消订阅，再重新订阅一次。",
+            "Some mod files are missing. Unsubscribe from it in the Workshop, then subscribe again.",
+            "Не все файлы мода на месте. Отпишитесь от него в Мастерской, затем подпишитесь снова.",
+            "Modのファイルが不足しています。ワークショップで登録を解除し、もう一度登録してください。");
 
     void Install()
     {
@@ -150,10 +262,7 @@ public sealed class InstallerMod : Verse.Mod
         var game = Path.GetDirectoryName(Environment.ProcessPath);
         if (!File.Exists(exe) || !File.Exists(Path.Combine(from, "RimNetGuard.dll")))
         {
-            result = Lang.T("这个 mod 的文件不完整。请在创意工坊里取消订阅，再重新订阅一次。",
-                "Some mod files are missing. Unsubscribe from it in the Workshop, then subscribe again.",
-                "Не все файлы мода на месте. Отпишитесь от него в Мастерской, затем подпишитесь снова.",
-                "Modのファイルが不足しています。ワークショップで登録を解除し、もう一度登録してください。");
+            result = IncompleteFilesMessage();
             return;
         }
         try
