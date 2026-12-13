@@ -49,6 +49,7 @@ namespace ModGuard.Admin
         static string LocalAppDir => Path.Combine(LocalRoot, "app");
         static string LocalAppPath => Path.Combine(LocalAppDir, Edition.Current.AdminExeName);
         static string LocalStatePath => Path.Combine(LocalRoot, "normal.txt");
+        static string NormalShortcutPath => Path.Combine(Player.Programs, Title + ".lnk");
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         internal const int Cancelled = 1223;
         internal static readonly bool Elevated = IsElevated();
@@ -106,7 +107,7 @@ namespace ModGuard.Admin
                     case "ui": return Ui.Run();
                     case "setup":
                         return Setup(Opt(args, "--game") ?? FindGame(), Opt(args, "--from") ?? PackagedGuard ?? throw new InvalidOperationException(Lang.T("找不到守卫文件", "Guard files were not found.", "Файлы защитника не найдены.", "Guardのファイルが見つかりません。")), args.Contains("--from-game"));
-                    case "remove": return Remove();
+                    case "remove": return Remove(Opt(args, "--game"));
                     case "repair": return Repair(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)));
                     case "downgrade": return Downgrade(LoadState());
                     case "install":
@@ -659,28 +660,30 @@ namespace ModGuard.Admin
             return 0;
         }
 
-        internal static int Remove()
+        internal static int Remove(string gameHint)
         {
-            var game = ReadNormal();
-            if (game == null)
+            var recordedGame = ReadNormal();
+            if (recordedGame == null)
             {
                 if (ReadState() != null) return 0;
-                return RemoveWithoutState();
+                return RemoveWithoutState(gameHint);
             }
+            var game = IsGameDirectory(recordedGame) ? recordedGame :
+                IsGameDirectory(gameHint) ? Path.GetFullPath(gameHint) : TryFindGame();
             if (!Quiet && MessageBoxW(IntPtr.Zero, Lang.T("卸载后，守卫不再检查 mod。\n\n确定要卸载吗？",
                     "After uninstalling, the guard will no longer check mods.\n\nAre you sure you want to uninstall?",
                     "После удаления защитник перестанет проверять моды.\n\nУдалить программу?",
                     "アンインストールすると、GuardはModを確認しなくなります。\n\nアンインストールしますか？"), Title, 0x4 | 0x20 | 0x10000 | 0x40000) != 6)
                 return 5;
-            if (Directory.Exists(game))
+            if (IsGameDirectory(game))
             {
                 if (!AskGameClosed(game)) return 4;
             }
-            else Log("normal uninstall: game directory is missing: " + game);
+            else Log("normal uninstall: game directory is missing: " + recordedGame);
             KeepPlayerData(false);
-            var cfg = Path.Combine(game, Edition.Current.RuntimeConfigName);
-            if (ReadState() == null && Directory.Exists(game))
+            if (ReadState() == null && IsGameDirectory(game))
             {
+                var cfg = Path.Combine(game, Edition.Current.RuntimeConfigName);
                 bool hookRemoved = !File.Exists(cfg);
                 if (File.Exists(cfg))
                 {
@@ -702,7 +705,7 @@ namespace ModGuard.Admin
             return 0;
         }
 
-        static int RemoveWithoutState()
+        static int RemoveWithoutState(string gameHint)
         {
             if (!Quiet && MessageBoxW(IntPtr.Zero, Lang.T("卸载后，守卫不再检查 mod。\n\n确定要卸载吗？",
                     "After uninstalling, the guard will no longer check mods.\n\nAre you sure you want to uninstall?",
@@ -712,7 +715,7 @@ namespace ModGuard.Admin
             try { NormalBits(false); }
             catch (Exception e) { Log("normal uninstall: could not remove normal-mode entries: " + e.Message); }
             KeepPlayerData(false);
-            var game = TryFindGame();
+            var game = IsGameDirectory(gameHint) ? Path.GetFullPath(gameHint) : TryFindGame();
             RemoveUnrecordedHook(game);
             MovePlayerLogs(advanced: false, includeLocal: true);
             DeleteLocalRoot();
@@ -753,7 +756,11 @@ namespace ModGuard.Admin
                 return;
             }
             var cfg = Path.Combine(game, Edition.Current.RuntimeConfigName);
-            if (!File.Exists(cfg)) return;
+            if (!File.Exists(cfg))
+            {
+                RemoveStub(game);
+                return;
+            }
             try
             {
                 const string property = @"""STARTUP_HOOKS""\s*:\s*""((?:[^""\\]|\\.)*)""";
@@ -762,7 +769,12 @@ namespace ModGuard.Admin
                         .Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                         .Select(h => h.Trim()))
                     .ToArray();
-                if (entries.Length == 0 || entries.Any(h => !IsManagedStartupHook(h, game))) return;
+                if (entries.Length == 0)
+                {
+                    RemoveStub(game);
+                    return;
+                }
+                if (entries.Any(h => !IsManagedStartupHook(h, game))) return;
                 AdminProfile.Current.SetHook(cfg, null);
                 RemoveStub(game);
                 Log("uninstall: removed managed stale startup hook from " + cfg);
@@ -794,8 +806,7 @@ namespace ModGuard.Admin
         // startup configuration if a Steam update replaced it.
         static void NormalBits(bool add)
         {
-            var programs = Player.Programs;
-            Lnk(Path.Combine(programs, Title + ".lnk"), add, LocalAppPath, "", Lang.T("查看守卫状态、开启进阶保护或卸载",
+            Lnk(NormalShortcutPath, add, LocalAppPath, "", Lang.T("查看守卫状态、开启进阶保护或卸载",
                 "Check guard status, turn on advanced protection, or uninstall", "Проверить защиту, включить расширенный режим или удалить программу",
                 "Guardの状態確認、進階保護の有効化、アンインストール"));
             using (var run = Player.OpenUserKey(RunKey))
@@ -820,7 +831,8 @@ namespace ModGuard.Admin
                 k.SetValue("DisplayVersion", typeof(Program).Assembly.GetName().Version.ToString(3));
                 k.SetValue("Publisher", Edition.Current.ProductName);
                 k.SetValue("InstallLocation", LocalRoot);
-                k.SetValue("UninstallString", "\"" + LocalAppPath + "\" remove");
+                k.SetValue("UninstallString", UninstallCommandBuilder.Build(
+                    LocalAppPath, RunKey, Edition.Current.ProductName, NormalShortcutPath, AppsKey));
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
             }
@@ -1038,7 +1050,7 @@ namespace ModGuard.Admin
             if (target == "uninstall")
             {
                 // Both ask "are you sure" first, so a request a mod faked still needs the player's yes.
-                code = ReadState() != null ? RunElevated("uninstall", true) : Remove();
+                code = ReadState() != null ? RunElevated("uninstall", true) : Remove(game);
                 if (code == Cancelled) Show(Lang.T("没有得到管理员权限，守卫没有卸载。", "Administrator permission was not granted. The guard was not uninstalled.",
                     "Права администратора не предоставлены. Защитник не удалён.", "管理者権限が許可されなかったため、Guardはアンインストールされていません。"), MbInfo);
                 Log("switch uninstall: " + code);
