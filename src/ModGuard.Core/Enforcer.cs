@@ -27,8 +27,12 @@ public static class Enforcer
 
     // allow.txt: one line per mod, "packageId<TAB>sha256,sha256,...": the exact set of PE files the user approved.
     // Phase 2 keeps it next to the report; the protected directory comes with the installer.
-    public static void AddAllow(GamePaths p, ModReport m) =>
+    public static void AddAllow(GamePaths p, ModReport m)
+    {
         AddAllow(p, m.Mod.PackageId, m.Files.Where(f => f.Scan.Kind != "text").Select(f => f.Scan.Sha), m.Mod.Name);
+        try { TrustProfiles.Save(p, m.Mod.PackageId, TrustProfiles.Create(m)); }
+        catch (Exception e) { Log.Write($"trust profile save failed for {m.Mod.PackageId}: {e}"); }
+    }
 
     public static void AddAllow(GamePaths p, string packageId, IEnumerable<string> pe)
         => AddAllow(p, packageId, pe, packageId);
@@ -83,16 +87,24 @@ public static class Enforcer
 
     public static void RemoveAllow(GamePaths p, string packageId)
     {
-        if (Advanced(p))
+        try
         {
-            Request(p, new TrustRequest { Kind = "unallow", Id = packageId });
-            return;
+            if (Advanced(p))
+            {
+                Request(p, new TrustRequest { Kind = "unallow", Id = packageId });
+                return;
+            }
+            var path = Path.Combine(p.GuardDir, "allow.txt");
+            if (!File.Exists(path)) return;
+            var lines = File.ReadAllLines(path).Where(l => !l.Split('\t')[0].Trim().Equals(packageId, StringComparison.OrdinalIgnoreCase)).ToList();
+            File.WriteAllLines(path + ".tmp", lines, new UTF8Encoding(false));
+            File.Move(path + ".tmp", path, true);
         }
-        var path = Path.Combine(p.GuardDir, "allow.txt");
-        if (!File.Exists(path)) return;
-        var lines = File.ReadAllLines(path).Where(l => !l.Split('\t')[0].Trim().Equals(packageId, StringComparison.OrdinalIgnoreCase)).ToList();
-        File.WriteAllLines(path + ".tmp", lines, new UTF8Encoding(false));
-        File.Move(path + ".tmp", path, true);
+        finally
+        {
+            try { TrustProfiles.Delete(p, packageId); }
+            catch (Exception e) { Log.Write($"trust profile delete failed for {packageId}: {e}"); }
+        }
     }
 
     // Plain lists of package ids in the guard folder: restore-request.txt (mods the player chose to reopen, applied at

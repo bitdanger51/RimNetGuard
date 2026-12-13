@@ -28,6 +28,7 @@ public sealed class RunReport
     public List<string> Flagged = new();
     // Approved by the player and unchanged since: loaded without conditions, and the watcher starts their programs.
     public List<ModReport> Trusted = new();
+    public Dictionary<string, TrustChange> TrustChanges = new(StringComparer.OrdinalIgnoreCase);
     public string SelfDir;
     public HashSet<string> Libraries = new();
     public Dictionary<string, string> LibraryRejected = new();
@@ -213,6 +214,34 @@ public static class GuardRunner
         if (enforce && !rr.Advanced) ConfirmNormalTrust(paths, index, allow);
         // A suspicious mod stays enabled only if it was approved and its PE files are exactly the approved ones (no more, no fewer).
         var decided = Enforcer.Decide(rr, allow, distrust);
+        foreach (var m in rr.Trusted)
+        {
+            var id = "";
+            try
+            {
+                id = m.Mod.PackageId?.ToLowerInvariant() ?? "";
+                var hashes = TrustProfiles.CurrentHashes(m);
+                var profile = TrustProfiles.Load(paths, id);
+                if (profile == null || !TrustProfiles.HashesEqual(profile.Hashes, hashes))
+                    TrustProfiles.Save(paths, id, TrustProfiles.Create(m));
+            }
+            catch (Exception e) { Log.Write($"trust profile update failed for {id}: {e}"); }
+        }
+        foreach (var m in rr.Mods.Concat(rr.Earlier))
+        {
+            var id = "";
+            try
+            {
+                id = m.Mod.PackageId?.ToLowerInvariant() ?? "";
+                if (!allow.TryGetValue(id, out var approved) || !m.Suspicious || rr.Trusted.Contains(m)) continue;
+                var hashes = TrustProfiles.CurrentHashes(m);
+                if (TrustProfiles.HashesEqual(approved, hashes)) continue;
+                var profile = TrustProfiles.Load(paths, id);
+                if (profile != null && !TrustProfiles.HashesEqual(profile.Hashes, approved)) profile = null;
+                rr.TrustChanges[id] = TrustProfiles.Compare(profile, m);
+            }
+            catch (Exception e) { Log.Write($"trust profile compare failed for {id}: {e}"); }
+        }
         if (enforce && !rr.Advanced) SyncNormalTrustSnapshot(paths);
         rr.Libraries = Enforcer.CoreLibraries(rr, paths, decided.Select(m => m.Mod.PackageId).ToHashSet());
         rr.Libraries.RemoveWhere(distrust.Contains);
@@ -640,6 +669,24 @@ public static class GuardRunner
                 foreach (var g in eff.GroupBy(f => f.Rule))
                     sb.AppendLine($"      {g.Key}: {string.Join("; ", g.Select(f => f.Detail).Take(6))}{(g.Count() > 6 ? $" …共 {g.Count()} 条" : "")}");
             }
+        }
+        if (rr.TrustChanges.Count > 0)
+        {
+            sb.AppendLine("== 更新后信任失效的 mod ==");
+            var byId = rr.Mods.Concat(rr.Earlier).GroupBy(m => m.Mod.PackageId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var language = Lang.Current;
+            Lang.Current = Lang.Zh;
+            try
+            {
+                foreach (var (id, change) in rr.TrustChanges.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    var name = byId.TryGetValue(id, out var mod) ? mod.Mod.Name : id;
+                    sb.AppendLine($"  {name} [{id}]  {change.Level}");
+                    foreach (var line in Notifier.ChangeLines(change)) sb.AppendLine("    " + line);
+                }
+            }
+            finally { Lang.Current = language; }
         }
         return sb.ToString();
     }
