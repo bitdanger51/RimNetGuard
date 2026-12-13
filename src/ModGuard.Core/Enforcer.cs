@@ -27,12 +27,8 @@ public static class Enforcer
 
     // allow.txt: one line per mod, "packageId<TAB>sha256,sha256,...": the exact set of PE files the user approved.
     // Phase 2 keeps it next to the report; the protected directory comes with the installer.
-    public static void AddAllow(GamePaths p, ModReport m)
-    {
+    public static void AddAllow(GamePaths p, ModReport m) =>
         AddAllow(p, m.Mod.PackageId, m.Files.Where(f => f.Scan.Kind != "text").Select(f => f.Scan.Sha), m.Mod.Name);
-        try { TrustProfiles.Save(p, m.Mod.PackageId, TrustProfiles.Create(m)); }
-        catch (Exception e) { Log.Write($"trust profile save failed for {m.Mod.PackageId}: {e}"); }
-    }
 
     public static void AddAllow(GamePaths p, string packageId, IEnumerable<string> pe)
         => AddAllow(p, packageId, pe, packageId);

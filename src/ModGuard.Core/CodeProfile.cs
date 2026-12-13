@@ -34,20 +34,27 @@ public sealed class ProfileFile
 
 public sealed class RuleChange
 {
-    public string Rule;
-    public int? Before;
-    public int Now, Changed, Added, Removed;
+    public string Rule { get; set; }
+    public int? Before { get; set; }
+    public int Now { get; set; }
+    public int Changed { get; set; }
+    public int Added { get; set; }
+    public int Removed { get; set; }
 }
 
 public sealed class TrustChange
 {
-    public bool HasProfile;
-    public int? ChangedPercent;
-    public List<RuleChange> Rules = new();
-    public int RelatedChanged, RelatedAdded;
-    public List<string> NewRules = new(), NewHosts = new(), AddedFiles = new(), RemovedFiles = new();
-    public bool ResidueNow;
-    public string Level;
+    public bool HasProfile { get; set; }
+    public int? ChangedPercent { get; set; }
+    public List<RuleChange> Rules { get; set; } = new();
+    public int RelatedChanged { get; set; }
+    public int RelatedAdded { get; set; }
+    public List<string> NewRules { get; set; } = new();
+    public List<string> NewHosts { get; set; } = new();
+    public List<string> AddedFiles { get; set; } = new();
+    public List<string> RemovedFiles { get; set; } = new();
+    public bool ResidueNow { get; set; }
+    public string Level { get; set; }
 }
 
 public static class TrustProfiles
@@ -62,7 +69,58 @@ public static class TrustProfiles
         public List<ulong> MethodHashes = new();
     }
 
+    sealed class ChangeCache
+    {
+        public ChangeCache() { }
+        public int V { get; set; } = 1;
+        public List<string> OldHashes { get; set; } = new();
+        public List<string> NowHashes { get; set; } = new();
+        public TrustChange Change { get; set; }
+    }
+
     public static TrustProfile Create(ModReport m) => Build(m).Profile;
+
+    public static TrustChange CompareCached(GamePaths p, string id, TrustProfile old, ModReport now)
+    {
+        id = SafeId(id);
+        if (id == null) return Compare(old, now);
+
+        var oldHashes = old?.Hashes ?? new();
+        var nowHashes = CurrentHashes(now);
+        var path = ChangePath(p, id);
+        try
+        {
+            if (File.Exists(path))
+            {
+                var cache = JsonSerializer.Deserialize<ChangeCache>(File.ReadAllText(path));
+                if (cache?.V == 1 && cache.Change != null &&
+                    HashesEqual(cache.OldHashes, oldHashes) && HashesEqual(cache.NowHashes, nowHashes))
+                    return cache.Change;
+            }
+        }
+        catch { }
+
+        var change = Compare(old, now);
+        var entry = new ChangeCache { OldHashes = oldHashes.ToList(), NowHashes = nowHashes, Change = change };
+        var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(entry, JsonOptions), new UTF8Encoding(false));
+            File.Move(tmp, path, true);
+        }
+        catch (Exception e)
+        {
+            try { Log.Write($"trust change cache write failed for {id}: {e}"); }
+            catch { }
+        }
+        finally
+        {
+            try { File.Delete(tmp); }
+            catch { }
+        }
+        return change;
+    }
 
     public static TrustChange Compare(TrustProfile old, ModReport now)
     {
@@ -175,7 +233,9 @@ public static class TrustProfiles
     public static void Delete(GamePaths p, string id)
     {
         id = SafeId(id);
-        if (id != null) File.Delete(ProfilePath(p, id));
+        if (id == null) return;
+        try { File.Delete(ChangePath(p, id)); }
+        finally { File.Delete(ProfilePath(p, id)); }
     }
 
     internal static List<string> CurrentHashes(ModReport m) => m.Files
@@ -265,7 +325,7 @@ public static class TrustProfiles
         profile.Sinks = sinks.OrderBy(kv => kv.Key, StringComparer.Ordinal)
             .ToDictionary(kv => kv.Key, kv => kv.Value.OrderBy(v => v, StringComparer.Ordinal).ToList(), StringComparer.Ordinal);
         profile.Related = related.OrderBy(v => v, StringComparer.Ordinal).ToList();
-        profile.Hosts = hosts.OrderBy(h => h, StringComparer.Ordinal).Take(200).ToList();
+        profile.Hosts = hosts.OrderBy(h => h, StringComparer.Ordinal).Take(1000).ToList();
         profile.Residue = residue.OrderBy(r => r, StringComparer.Ordinal).ToList();
         profile.Sketch = methodHashes.Distinct().OrderBy(h => h).Take(512).ToList();
         return new ProfileBuild { Profile = profile, MethodHashes = methodHashes };
@@ -322,6 +382,7 @@ public static class TrustProfiles
     }
 
     static string ProfilePath(GamePaths p, string id) => Path.Combine(p.GuardDir, "trust-profile", id + ".json");
+    static string ChangePath(GamePaths p, string id) => Path.Combine(p.GuardDir, "trust-profile", id + ".change.json");
 
     static string RelativePath(ModReport m, string path)
     {

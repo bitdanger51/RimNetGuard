@@ -65,10 +65,13 @@ public static class Notifier
         var lines = new List<string>();
         if (c == null) return lines;
         if (c.HasProfile && c.ChangedPercent.HasValue)
-            lines.Add(Lang.T($"这次更新改了全部代码的约 {c.ChangedPercent.Value}%",
-                $"This update changed about {c.ChangedPercent.Value}% of its code",
-                $"В этом обновлении изменилось около {c.ChangedPercent.Value}% всего кода",
-                $"今回の更新でコード全体の約{c.ChangedPercent.Value}%が変わりました"));
+            lines.Add(c.ChangedPercent.Value == 0
+                ? Lang.T("这次更新几乎没改代码（不到 1%）", "This update barely changed its code (under 1%)",
+                    "Это обновление почти не изменило код (менее 1%)", "今回の更新でコードはほとんど変わっていません（1%未満）")
+                : Lang.T($"这次更新改了全部代码的约 {c.ChangedPercent.Value}%",
+                    $"This update changed about {c.ChangedPercent.Value}% of its code",
+                    $"В этом обновлении изменилось около {c.ChangedPercent.Value}% всего кода",
+                    $"今回の更新でコード全体の約{c.ChangedPercent.Value}%が変わりました"));
 
         foreach (var r in c.Rules.Where(r => r.Now > 0 || r.Before > 0))
         {
@@ -108,10 +111,24 @@ public static class Notifier
                 $"{Plain(r.Rule)}：信頼時 {before} 件、現在 {r.Now} 件{jaExtra}"));
         }
         if (c.RelatedChanged + c.RelatedAdded > 0)
-            lines.Add(Lang.T($"调用这些功能的代码：改了 {c.RelatedChanged} 处，新增 {c.RelatedAdded} 处",
-                $"Code that uses these: {c.RelatedChanged} changed, {c.RelatedAdded} new",
-                $"Код, который их использует: изменено {c.RelatedChanged}, добавлено {c.RelatedAdded}",
-                $"これらを使うコード：変更 {c.RelatedChanged} 件、追加 {c.RelatedAdded} 件"));
+        {
+            var zh = new List<string>();
+            var en = new List<string>();
+            var ru = new List<string>();
+            var ja = new List<string>();
+            if (c.RelatedChanged > 0)
+            {
+                zh.Add($"改了 {c.RelatedChanged} 处"); en.Add($"{c.RelatedChanged} changed"); ru.Add($"изменено {c.RelatedChanged}"); ja.Add($"変更 {c.RelatedChanged} 件");
+            }
+            if (c.RelatedAdded > 0)
+            {
+                zh.Add($"新增 {c.RelatedAdded} 处"); en.Add($"{c.RelatedAdded} new"); ru.Add($"добавлено {c.RelatedAdded}"); ja.Add($"追加 {c.RelatedAdded} 件");
+            }
+            lines.Add(Lang.T($"调用这些功能的代码：{string.Join("，", zh)}",
+                $"Code that uses these: {string.Join(", ", en)}",
+                $"Код, который их использует: {string.Join(", ", ru)}",
+                $"これらを使うコード：{string.Join("、", ja)}"));
+        }
         if (c.NewRules.Count > 0)
         {
             var rules = string.Join(Lang.T("、", ", ", ", ", "、"), c.NewRules.Select(Plain).Distinct());
