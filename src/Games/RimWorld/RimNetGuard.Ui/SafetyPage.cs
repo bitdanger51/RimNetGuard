@@ -332,6 +332,16 @@ sealed class SafetyPage
         y += 10f;
         Para(ref y, x, iw, t.Name, Color.white, GameFont.Medium);
         Para(ref y, x, iw, t.State, t.Color);
+        if (R.TrustChanges.TryGetValue(t.Id, out var change))
+        {
+            foreach (var line in Notifier.ChangeLines(change)) Para(ref y, x, iw, line, Color.white);
+            var color = change.Level switch { "green" => Green, "yellow" => Yellow, "red" => Red, _ => Gray };
+            Para(ref y, x, iw, Notifier.ChangeVerdict(change), color);
+            Para(ref y, x, iw, Lang.T("要重新信任，在上面它的卡片里点“重新打开”。",
+                "To trust it again, click “Turn back on” in its card above.",
+                "Чтобы снова доверять ему, нажмите «Включить снова» в его карточке выше.",
+                "もう一度信頼するには、上のカードで「再び有効にする」を選んでください。"), Color.white);
+        }
         var row = new Row(x, y);
         if (row.Choice(Lang.T("继续信任", "Keep trusting", "Продолжить доверять", "信頼を続ける"), !t.Revoke)) { t.Revoke = false; dirty = true; }
         if (row.Choice(Lang.T("取消信任", "Stop trusting", "Отменить доверие", "信頼を取り消す"), t.Revoke)) { t.Revoke = true; dirty = true; }
@@ -383,6 +393,11 @@ sealed class SafetyPage
                                       $"依存するModも{it.DepNames.Count}個オフにしました：{names}。" +
                                       (it.Risk == Risk.Identity ? "" : "これを再び有効にすると、依存Modも有効になります。")), Gray);
         }
+        if (R.TrustChanges.ContainsKey(it.Id))
+            Para(ref y, x, iw, Lang.T("你信任过它，这次更新后信任失效了，变化见下方“你信任过的 mod”。",
+                "You trusted this mod before, but the update voided that trust. See the changes below under “Mods you trust.”",
+                "Вы доверяли этому моду, но после обновления доверие утратило силу. Изменения приведены ниже в разделе «Моды, которым вы доверяете».",
+                "以前はこのModを信頼していましたが、更新により信頼が無効になりました。変更内容は下の「信頼しているMod」をご覧ください。"), Gray);
         var row = new Row(x, y);
         if (it.Risk == Risk.Identity)
         {

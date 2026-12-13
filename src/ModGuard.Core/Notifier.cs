@@ -60,6 +60,134 @@ public static class Notifier
     public static string Why(ModReport m) =>
         string.Join(Lang.T("、", ", ", ", ", "、"), Rules(m).Select(Plain).Distinct());
 
+    public static List<string> ChangeLines(TrustChange c)
+    {
+        var lines = new List<string>();
+        if (c == null) return lines;
+        if (c.HasProfile && c.ChangedPercent.HasValue)
+            lines.Add(Lang.T($"这次更新改了全部代码的约 {c.ChangedPercent.Value}%",
+                $"This update changed about {c.ChangedPercent.Value}% of its code",
+                $"В этом обновлении изменилось около {c.ChangedPercent.Value}% всего кода",
+                $"今回の更新でコード全体の約{c.ChangedPercent.Value}%が変わりました"));
+
+        foreach (var r in c.Rules.Where(r => r.Now > 0 || r.Before > 0))
+        {
+            if (!c.HasProfile)
+            {
+                lines.Add(Lang.T($"{Plain(r.Rule)}：现在 {r.Now} 处",
+                    $"{Plain(r.Rule)}: {r.Now} place(s) now",
+                    $"{Plain(r.Rule)}: сейчас {r.Now}",
+                    $"{Plain(r.Rule)}：現在 {r.Now} 件"));
+                continue;
+            }
+
+            int before = r.Before ?? 0;
+            var zh = new List<string>();
+            var en = new List<string>();
+            var ru = new List<string>();
+            var ja = new List<string>();
+            if (r.Changed > 0)
+            {
+                zh.Add($"改了 {r.Changed} 处"); en.Add($"{r.Changed} changed"); ru.Add($"изменено {r.Changed}"); ja.Add($"変更 {r.Changed} 件");
+            }
+            if (r.Added > 0)
+            {
+                zh.Add($"新增 {r.Added} 处"); en.Add($"{r.Added} new"); ru.Add($"добавлено {r.Added}"); ja.Add($"追加 {r.Added} 件");
+            }
+            if (r.Removed > 0)
+            {
+                zh.Add($"去掉 {r.Removed} 处"); en.Add($"{r.Removed} removed"); ru.Add($"удалено {r.Removed}"); ja.Add($"削除 {r.Removed} 件");
+            }
+            string zhExtra = zh.Count == 0 ? "" : $"（{string.Join("，", zh)}）";
+            string enExtra = en.Count == 0 ? "" : $" ({string.Join(", ", en)})";
+            string ruExtra = ru.Count == 0 ? "" : $" ({string.Join(", ", ru)})";
+            string jaExtra = ja.Count == 0 ? "" : $"（{string.Join("、", ja)}）";
+            lines.Add(Lang.T($"{Plain(r.Rule)}：信任时 {before} 处，现在 {r.Now} 处{zhExtra}",
+                $"{Plain(r.Rule)}: {before} place(s) when trusted, {r.Now} now{enExtra}",
+                $"{Plain(r.Rule)}: {before} при доверии, сейчас {r.Now}{ruExtra}",
+                $"{Plain(r.Rule)}：信頼時 {before} 件、現在 {r.Now} 件{jaExtra}"));
+        }
+        if (c.RelatedChanged + c.RelatedAdded > 0)
+            lines.Add(Lang.T($"调用这些功能的代码：改了 {c.RelatedChanged} 处，新增 {c.RelatedAdded} 处",
+                $"Code that uses these: {c.RelatedChanged} changed, {c.RelatedAdded} new",
+                $"Код, который их использует: изменено {c.RelatedChanged}, добавлено {c.RelatedAdded}",
+                $"これらを使うコード：変更 {c.RelatedChanged} 件、追加 {c.RelatedAdded} 件"));
+        if (c.NewRules.Count > 0)
+        {
+            var rules = string.Join(Lang.T("、", ", ", ", ", "、"), c.NewRules.Select(Plain).Distinct());
+            lines.Add(Lang.T($"多了信任时没有的能力：{rules}", $"New since you trusted it: {rules}",
+                $"Новые возможности с момента доверия: {rules}", $"信頼した時になかった機能：{rules}"));
+        }
+        if (c.NewHosts.Count > 0)
+        {
+            var hosts = c.NewHosts.Take(5).ToList();
+            int more = c.NewHosts.Count - hosts.Count;
+            lines.Add(Lang.T($"新增的网址：{string.Join("、", hosts)}{(more > 0 ? $"等 {more} 个" : "")}",
+                $"New web addresses: {string.Join(", ", hosts)}{(more > 0 ? $", and {more} more" : "")}",
+                $"Новые веб-адреса: {string.Join(", ", hosts)}{(more > 0 ? $", ещё {more}" : "")}",
+                $"新しいWebアドレス：{string.Join("、", hosts)}{(more > 0 ? $"、ほか {more} 件" : "")}"));
+        }
+        if (c.AddedFiles.Count > 0)
+            lines.Add(Lang.T($"多了 {c.AddedFiles.Count} 个程序文件：{string.Join("、", c.AddedFiles.Take(3))}",
+                $"{c.AddedFiles.Count} program file(s) added: {string.Join(", ", c.AddedFiles.Take(3))}",
+                $"Добавлено файлов программы: {c.AddedFiles.Count} ({string.Join(", ", c.AddedFiles.Take(3))})",
+                $"プログラムファイルを {c.AddedFiles.Count} 個追加：{string.Join("、", c.AddedFiles.Take(3))}"));
+        if (c.RemovedFiles.Count > 0)
+            lines.Add(Lang.T($"少了 {c.RemovedFiles.Count} 个程序文件：{string.Join("、", c.RemovedFiles.Take(3))}",
+                $"{c.RemovedFiles.Count} program file(s) removed: {string.Join(", ", c.RemovedFiles.Take(3))}",
+                $"Удалено файлов программы: {c.RemovedFiles.Count} ({string.Join(", ", c.RemovedFiles.Take(3))})",
+                $"プログラムファイルを {c.RemovedFiles.Count} 個削除：{string.Join("、", c.RemovedFiles.Take(3))}"));
+        if (c.ResidueNow && c.Level != "red")
+            lines.Add(Lang.T("有些可疑的地方没法逐处比较", "Some suspicious parts can't be compared one by one",
+                "Некоторые подозрительные части нельзя сравнить по отдельности",
+                "一部の不審な箇所は個別に比較できません"));
+        return lines;
+    }
+
+    public static string ChangeVerdict(TrustChange c) => (c?.Level) switch
+    {
+        "green" => Lang.T("建议：可疑的部分没有变化。如果你还需要它，可以重新信任。",
+            "Advice: the suspicious parts did not change. If you still need it, you can trust it again.",
+            "Совет: подозрительные части не изменились. Если мод вам нужен, ему можно снова доверять.",
+            "おすすめ：不審な部分に変化はありません。必要であれば、もう一度信頼できます。"),
+        "yellow" => Lang.T("建议：可疑的部分有改动，但没有新的能力。了解这次更新的话可以重新信任，拿不准就先保持关闭。",
+            "Advice: the suspicious parts changed, but it gained no new abilities. Trust it again if you know what this update did; if unsure, leave it off.",
+            "Совет: подозрительные части изменились, но новых возможностей не появилось. Доверяйте моду снова, только если знаете, что изменилось; если сомневаетесь, оставьте его выключенным.",
+            "おすすめ：不審な部分に変更がありますが、新しい機能は増えていません。更新内容が分かる場合は再び信頼し、迷ったらオフのままにしてください。"),
+        "red" => Lang.T("建议：它多了信任时没有的能力或网址，先别信任。",
+            "Advice: it gained abilities or web addresses it did not have when you trusted it. Do not trust it for now.",
+            "Совет: появились возможности или веб-адреса, которых не было, когда вы доверяли моду. Пока не доверяйте ему.",
+            "おすすめ：信頼した時になかった機能やWebアドレスが増えています。今は信頼しないでください。"),
+        _ => Lang.T("没有信任时的记录，没法对比，只能看现在的情况。",
+            "There is no record from when you trusted it, so only its current state is shown.",
+            "Нет записи о том, каким мод был при доверии, поэтому показано только его текущее состояние.",
+            "信頼した時の記録がないため、現在の状態のみ表示します。"),
+    };
+
+    static void AppendTrustChanges(StringBuilder sb, IEnumerable<string> ids, RunReport rr, Func<string, string> name)
+    {
+        var all = ids.Distinct(StringComparer.OrdinalIgnoreCase).Where(rr.TrustChanges.ContainsKey).ToList();
+        if (all.Count == 0) return;
+        sb.AppendLine().AppendLine(Lang.T($"其中 {all.Count} 个是你信任过、这次更新后信任失效的：",
+            $"{all.Count} of them were trusted by you, but this update voided that trust:",
+            $"После обновления доверие было отозвано для {all.Count} модов:",
+            $"このうち {all.Count} 個は以前信頼していましたが、今回の更新で信頼が無効になりました："));
+        foreach (var id in all.Take(3))
+        {
+            var change = rr.TrustChanges[id];
+            sb.Append("• ").AppendLine(name(id));
+            foreach (var line in ChangeLines(change)) sb.Append("  ").AppendLine(line);
+            sb.Append("  ").AppendLine(ChangeVerdict(change));
+        }
+        if (all.Count > 3)
+            sb.AppendLine(Lang.T($"……还有 {all.Count - 3} 个", $"…and {all.Count - 3} more",
+                $"Ещё модов: {all.Count - 3}", $"…ほか {all.Count - 3} 件"));
+        sb.AppendLine().Append(Lang.T($"可以在“{PagePlace}”里查看详情并重新信任。",
+            $"See details and trust it again in {PagePlace}.",
+            $"Подробнее и снова доверять модам можно в разделе «{PagePlace}».",
+            $"「{PagePlace}」で詳細を確認し、もう一度信頼できます。"));
+    }
+
     static void List(StringBuilder sb, IEnumerable<string> lines)
     {
         var all = lines.ToList();
@@ -112,6 +240,7 @@ public static class Notifier
                 "Эти моды нужны многим другим, но защитник обнаружил, что они делают что-то вне игры:",
                 "次のModは多くのModに使われていますが、Guardがゲーム外の動作を見つけました：")).AppendLine();
             List(sb, rr.Deferred.Select(id => $"{Name(id)}：{Why(byId[id])}"));
+            AppendTrustChanges(sb, rr.Deferred, rr, Name);
             sb.AppendLine().AppendLine(Lang.T("直接关掉它们，依赖它们的很多 mod 也会出错，所以这一局先照常加载。",
                 "Turning them off could break many mods that depend on them, so they will load this time.",
                 "Если отключить их, могут перестать работать многие зависимые моды, поэтому сейчас они загрузятся.",
@@ -143,6 +272,7 @@ public static class Notifier
                     $"Отключено модов: {rr.Disabled.Count}. Они делают что-то вне игры:",
                     $"ゲーム外の動作が見つかったため、Guardが{rr.Disabled.Count}個のModをオフにしました：")).AppendLine();
                 List(sb, own.Select(id => byId.TryGetValue(id, out var m) ? $"{m.Mod.Name}：{Why(m)}" : id));
+                AppendTrustChanges(sb, rr.Disabled, rr, Name);
                 if (deps.Count > 0)
                     sb.AppendLine().AppendLine(Lang.T($"另外 {deps.Count} 个 mod 依赖上面这些 mod，不关掉会出错，也一起关掉了。",
                         $"Another {deps.Count} mod(s) depend on these and could break, so they were turned off too.",
