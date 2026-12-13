@@ -127,7 +127,7 @@ That's it, you're done.
 ## Afterwards
 
 - **Updating:** a manual install doesn't update automatically. When a new version comes out, close the game, delete `Mods\RimNetGuard`, and put the new version in following Steps 1–4.
-- **Uninstalling:** first click **Uninstall guard** under **Mod Settings → RimNetGuard Mod Safety Check** (or uninstall from the Start menu or Windows "Settings > Apps"), **then** delete the `Mods\RimNetGuard` folder.
+- **Uninstalling:** first click **Uninstall guard** under **Mod Settings → RimNetGuard Mod Safety Check** (or uninstall from the Start menu or Windows "Settings > Apps"), **then** delete the `Mods\RimNetGuard` folder. See the [uninstall guide](UNINSTALL.en.md).
 - **Doing it in the wrong order is fine:** if you delete the folder first, the game still starts, and the guard can still be uninstalled from the Start menu or "Settings > Apps".
 
 ## Still can't find it?

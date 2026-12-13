@@ -125,7 +125,7 @@ RimWorld\Mods\RimNetGuard\About\About.xml
 ## 以后怎么办
 
 - **更新：** 手动安装不会自动更新。出新版本时，关掉游戏，删掉 `Mods\RimNetGuard`，再按第 1～4 步放入新版。
-- **卸载：** 先在 **模组设置 → RimNetGuard 模组安全检查** 里点"卸载守卫"（或在开始菜单、Windows"设置 > 应用"里卸载），**然后**再删掉 `Mods\RimNetGuard` 文件夹。
+- **卸载：** 先在 **模组设置 → RimNetGuard 模组安全检查** 里点"卸载守卫"（或在开始菜单、Windows"设置 > 应用"里卸载），**然后**再删掉 `Mods\RimNetGuard` 文件夹。详见 [卸载说明](UNINSTALL.md)。
 - **顺序弄反了也没关系：** 先删了文件夹，游戏照样能打开，守卫照样可以在开始菜单或"设置 > 应用"里卸载。
 
 ## 还是找不到？
