@@ -238,7 +238,7 @@ public static class GuardRunner
                 if (TrustProfiles.HashesEqual(approved, hashes)) continue;
                 var profile = TrustProfiles.Load(paths, id);
                 if (profile != null && !TrustProfiles.HashesEqual(profile.Hashes, approved)) profile = null;
-                rr.TrustChanges[id] = TrustProfiles.Compare(profile, m);
+                rr.TrustChanges[id] = TrustProfiles.CompareCached(paths, id, profile, m);
             }
             catch (Exception e) { Log.Write($"trust profile compare failed for {id}: {e}"); }
         }
