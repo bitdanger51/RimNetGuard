@@ -219,7 +219,7 @@ public static class Notifier
             "信頼した時の記録がないため、現在の状態のみ表示します。"),
     };
 
-    static void AppendTrustChanges(StringBuilder sb, IEnumerable<string> ids, RunReport rr, Func<string, string> name)
+    static void AppendTrustChanges(StringBuilder sb, IEnumerable<string> ids, RunReport rr, Func<string, string> name, bool pointer)
     {
         var all = ids.Distinct(StringComparer.OrdinalIgnoreCase).Where(rr.TrustChanges.ContainsKey).ToList();
         if (all.Count == 0) return;
@@ -237,10 +237,11 @@ public static class Notifier
         if (all.Count > 3)
             sb.AppendLine(Lang.T($"……还有 {all.Count - 3} 个", $"…and {all.Count - 3} more",
                 $"Ещё модов: {all.Count - 3}", $"…ほか {all.Count - 3} 件"));
-        sb.AppendLine().Append(Lang.T($"可以在“{PagePlace}”里查看详情并重新信任。",
-            $"See details and trust it again in {PagePlace}.",
-            $"Подробнее и снова доверять модам можно в разделе «{PagePlace}».",
-            $"「{PagePlace}」で詳細を確認し、もう一度信頼できます。"));
+        if (pointer)
+            sb.AppendLine().Append(Lang.T($"可以在“{PagePlace}”里查看详情并重新信任。",
+                $"See details and trust it again in {PagePlace}.",
+                $"Подробнее и снова доверять модам можно в разделе «{PagePlace}».",
+                $"「{PagePlace}」で詳細を確認し、もう一度信頼できます。"));
     }
 
     static void List(StringBuilder sb, IEnumerable<string> lines)
@@ -253,8 +254,14 @@ public static class Notifier
     // With the game page available, this only says where to find it.
     public static string PagePlace => Edition.Current.PagePlace;
 
-    static void ShowPointer(RunReport rr)
+    static void ShowPointer(RunReport rr) =>
+        Alert(PointerText(rr), "守卫在游戏页面列出了需要你查看的 mod。");
+
+    public static string PointerText(RunReport rr)
     {
+        var byId = rr.Mods.Concat(rr.Earlier).GroupBy(m => m.Mod.PackageId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        string Name(string id) => byId.TryGetValue(id, out var m) ? m.Mod.Name : id;
         var own = rr.Disabled.Count(id => !rr.Reasons.TryGetValue(id, out var r) || !r.StartsWith("depends:"));
         var deps = rr.Disabled.Count - own;
         var sb = new StringBuilder();
@@ -264,16 +271,20 @@ public static class Notifier
                 $"The guard turned off {own} possibly dangerous mod(s)" + (deps > 0 ? $", along with {deps} mod(s) that depend on them." : "."),
                 $"Отключено модов: {own}" + (deps > 0 ? $". Также отключено зависимых модов: {deps}." : "."),
                 $"Guardが危険な可能性のあるModを{own}個オフにしました" + (deps > 0 ? $"。依存するModも{deps}個オフにしました。" : "。"))).AppendLine();
+        if (own > 0) AppendTrustChanges(sb, rr.Disabled, rr, Name, pointer: false);
         if (rr.Advanced && rr.Deferred.Count > 0)
+        {
             sb.AppendLine(Lang.T($"另有 {rr.Deferred.Count} 个很多 mod 都依赖的 mod 也有可疑的地方。这一局先照常加载，需要你决定信不信任它们。",
                 $"Some of the {rr.Deferred.Count} mods used by many others also look unusual. They will load this time; you can decide whether to trust them.",
                 $"Есть модов с подозрительным поведением, от которых зависят другие: {rr.Deferred.Count}. Сейчас они загрузятся, а вы сможете решить, доверять ли им.",
                 $"多くのModが使うModにも不審な点があります（{rr.Deferred.Count}個）。今回は読み込み、信頼するかどうかを選べます。")).AppendLine();
-        sb.Append(Lang.T($"进入游戏后，打开“{PagePlace}”，可以看到原因，并决定要不要重新打开。",
+            AppendTrustChanges(sb, rr.Deferred, rr, Name, pointer: false);
+        }
+        sb.AppendLine().Append(Lang.T($"进入游戏后，打开“{PagePlace}”，可以看到原因，并决定要不要重新打开。",
             $"After the game starts, open “{PagePlace}” to see why and choose whether to turn them back on.",
             $"После запуска игры откройте «{PagePlace}», чтобы узнать причины и решить, включать ли моды снова.",
             $"ゲーム起動後、「{PagePlace}」を開くと理由を確認し、再び有効にするか選べます。"));
-        Alert(sb.ToString(), "守卫在游戏页面列出了需要你查看的 mod。");
+        return sb.ToString();
     }
 
     // Normal mode asks nothing: at most one window, and only when this start turned mods off.
@@ -295,7 +306,7 @@ public static class Notifier
                 "Эти моды нужны многим другим, но защитник обнаружил, что они делают что-то вне игры:",
                 "次のModは多くのModに使われていますが、Guardがゲーム外の動作を見つけました：")).AppendLine();
             List(sb, rr.Deferred.Select(id => $"{Name(id)}：{Why(byId[id])}"));
-            AppendTrustChanges(sb, rr.Deferred, rr, Name);
+            AppendTrustChanges(sb, rr.Deferred, rr, Name, pointer: true);
             sb.AppendLine().AppendLine(Lang.T("直接关掉它们，依赖它们的很多 mod 也会出错，所以这一局先照常加载。",
                 "Turning them off could break many mods that depend on them, so they will load this time.",
                 "Если отключить их, могут перестать работать многие зависимые моды, поэтому сейчас они загрузятся.",
@@ -327,7 +338,7 @@ public static class Notifier
                     $"Отключено модов: {rr.Disabled.Count}. Они делают что-то вне игры:",
                     $"ゲーム外の動作が見つかったため、Guardが{rr.Disabled.Count}個のModをオフにしました：")).AppendLine();
                 List(sb, own.Select(id => byId.TryGetValue(id, out var m) ? $"{m.Mod.Name}：{Why(m)}" : id));
-                AppendTrustChanges(sb, rr.Disabled, rr, Name);
+                AppendTrustChanges(sb, rr.Disabled, rr, Name, pointer: true);
                 if (deps.Count > 0)
                     sb.AppendLine().AppendLine(Lang.T($"另外 {deps.Count} 个 mod 依赖上面这些 mod，不关掉会出错，也一起关掉了。",
                         $"Another {deps.Count} mod(s) depend on these and could break, so they were turned off too.",
