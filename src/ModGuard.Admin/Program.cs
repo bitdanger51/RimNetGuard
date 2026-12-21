@@ -154,15 +154,15 @@ namespace ModGuard.Admin
                 if (Step == null) return e.Message;
                 var steps = StepNames;
                 return Lang.T($"在“{steps[Lang.Zh]}”这一步没有权限。常见原因是杀毒软件拦住了。请在杀毒软件里允许 RimNetGuard，再点一次“一键安装”。",
-                    $"RimNetGuard does not have permission while {steps[Lang.En]}. Antivirus software may be blocking it. Allow RimNetGuard in your antivirus software, then click “Install with one click” again.",
-                    $"У RimNetGuard нет доступа на этапе «{steps[Lang.Ru]}». Возможно, его блокирует антивирус. Разрешите RimNetGuard в антивирусе и снова нажмите «Установить одним нажатием».",
-                    $"「{steps[Lang.Ja]}」の段階でRimNetGuardに権限がありません。ウイルス対策ソフトにブロックされている可能性があります。ウイルス対策ソフトでRimNetGuardを許可してから、もう一度「ワンクリックでインストール」を押してください。");
+                    $"RimNetGuard does not have permission while {steps[Lang.En]}. Antivirus software may be blocking it. Allow RimNetGuard in your antivirus software, then click “Install now” again.",
+                    $"У RimNetGuard нет доступа на этапе «{steps[Lang.Ru]}». Возможно, его блокирует антивирус. Разрешите RimNetGuard в антивирусе и снова нажмите «Установить».",
+                    $"「{steps[Lang.Ja]}」の段階でRimNetGuardに権限がありません。ウイルス対策ソフトにブロックされている可能性があります。ウイルス対策ソフトでRimNetGuardを許可してから、もう一度「今すぐインストール」を押してください。");
             }
             if (e is IOException && (e.HResult == unchecked((int)0x80070070u) || e.HResult == unchecked((int)0x80070027u)))
                 return Lang.T("磁盘空间不够，装不下守卫。请清理出一些空间，再点一次“一键安装”。",
-                    "There is not enough disk space to install the guard. Free up some space, then click “Install with one click” again.",
-                    "Недостаточно места на диске для установки защитника. Освободите место и снова нажмите «Установить одним нажатием».",
-                    "Guardをインストールするためのディスク容量が不足しています。空き容量を増やしてから、もう一度「ワンクリックでインストール」を押してください。");
+                    "There is not enough disk space to install the guard. Free up some space, then click “Install now” again.",
+                    "Недостаточно места на диске для установки защитника. Освободите место и снова нажмите «Установить».",
+                    "Guardをインストールするためのディスク容量が不足しています。空き容量を増やしてから、もう一度「今すぐインストール」を押してください。");
             if (Step == null) return e.Message;
             var names = StepNames;
             return Lang.T($"安装在“{names[Lang.Zh]}”这一步出错了：{e.Message}",

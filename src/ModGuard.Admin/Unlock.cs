@@ -212,29 +212,29 @@ namespace ModGuard.Admin
         {
             if (holders.Any(IsOpenGame))
                 return Lang.T("另一个开着的 RimWorld 正在使用守卫的文件。请把其他 RimWorld 都关掉，再点一次“一键安装”。",
-                    "Another open copy of RimWorld is using the guard's files. Close all other copies of RimWorld, then click “Install with one click” again.",
-                    "Другой запущенный RimWorld использует файлы защитника. Закройте все остальные копии RimWorld и нажмите «Установить одним нажатием» ещё раз.",
-                    "別のRimWorldがGuardのファイルを使用しています。他のRimWorldをすべて閉じてから、もう一度「ワンクリックでインストール」を押してください。");
+                    "Another open copy of RimWorld is using the guard's files. Close all other copies of RimWorld, then click “Install now” again.",
+                    "Другой запущенный RimWorld использует файлы защитника. Закройте все остальные копии RimWorld и нажмите «Установить» ещё раз.",
+                    "別のRimWorldがGuardのファイルを使用しています。他のRimWorldをすべて閉じてから、もう一度「今すぐインストール」を押してください。");
 
             if (holders.Count == 0)
                 return Lang.T("守卫的旧文件被占用，没法替换，可能是杀毒软件正在检查它。请等一分钟再点一次“一键安装”；还不行的话，重启电脑后再点。",
-                    "The guard's old files are in use and cannot be replaced. An antivirus program may be checking them. Wait a minute, then click “Install with one click” again; if it still fails, restart your computer and try again.",
-                    "Старые файлы защитника заняты, поэтому их не удаётся заменить. Возможно, их проверяет антивирус. Подождите минуту и снова нажмите «Установить одним нажатием». Если это не поможет, перезагрузите компьютер и попробуйте ещё раз.",
-                    "Guardの古いファイルが使用中のため置き換えられません。ウイルス対策ソフトが確認中かもしれません。1分待ってから「ワンクリックでインストール」を押してください。それでも失敗する場合は、パソコンを再起動してもう一度お試しください。");
+                    "The guard's old files are in use and cannot be replaced. An antivirus program may be checking them. Wait a minute, then click “Install now” again; if it still fails, restart your computer and try again.",
+                    "Старые файлы защитника заняты, поэтому их не удаётся заменить. Возможно, их проверяет антивирус. Подождите минуту и снова нажмите «Установить». Если это не поможет, перезагрузите компьютер и попробуйте ещё раз.",
+                    "Guardの古いファイルが使用中のため置き換えられません。ウイルス対策ソフトが確認中かもしれません。1分待ってから「今すぐインストール」を押してください。それでも失敗する場合は、パソコンを再起動してもう一度お試しください。");
 
             var names = holders.Select(h => string.IsNullOrWhiteSpace(h.Name) ? System.IO.Path.GetFileName(h.Path) : h.Name)
                 .Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
             if (names.Count == 0) names.Add(Lang.T("不明的程序", "an unknown program", "неизвестная программа", "不明なプログラム"));
             string joined = string.Join("、", names);
             return Lang.T($"守卫的旧文件正被这些程序占用，没法替换：{joined}。请关掉它们后再点一次“一键安装”；不知道怎么关的话，重启电脑后再点。",
-                $"These programs are using the guard's old files, so they cannot be replaced: {string.Join(", ", names)}. Close them and click “Install with one click” again. If you don't know how, restart your computer and try again.",
-                $"Эти программы используют старые файлы защитника, поэтому их не удаётся заменить: {string.Join(", ", names)}. Закройте их и снова нажмите «Установить одним нажатием». Если не знаете, как это сделать, перезагрузите компьютер и попробуйте ещё раз.",
-                $"次のプログラムがGuardの古いファイルを使用しているため、置き換えられません：{string.Join("、", names)}。それらを閉じてから「ワンクリックでインストール」を押してください。閉じ方が分からない場合は、パソコンを再起動してもう一度お試しください。");
+                $"These programs are using the guard's old files, so they cannot be replaced: {string.Join(", ", names)}. Close them and click “Install now” again. If you don't know how, restart your computer and try again.",
+                $"Эти программы используют старые файлы защитника, поэтому их не удаётся заменить: {string.Join(", ", names)}. Закройте их и снова нажмите «Установить». Если не знаете, как это сделать, перезагрузите компьютер и попробуйте ещё раз.",
+                $"次のプログラムがGuardの古いファイルを使用しているため、置き換えられません：{string.Join("、", names)}。それらを閉じてから「今すぐインストール」を押してください。閉じ方が分からない場合は、パソコンを再起動してもう一度お試しください。");
         }
 
         static bool IsOpenGame(Holder holder) =>
             string.Equals(System.IO.Path.GetFileName(holder.Path), Edition.Current.GameExeName, StringComparison.OrdinalIgnoreCase) &&
-            !(holder.CommandLine ?? "").Contains(Edition.Current.WatchArg, StringComparison.OrdinalIgnoreCase);
+            (holder.CommandLine ?? "").IndexOf(Edition.Current.WatchArg, StringComparison.OrdinalIgnoreCase) < 0;
 
         internal static void CopyTree(string from, string to)
         {
