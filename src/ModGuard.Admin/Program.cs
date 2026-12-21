@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -42,6 +43,9 @@ namespace ModGuard.Admin
         static string TaskName => Edition.Current.TaskName;
         static string OriginalConfig => Path.Combine(Root, "runtimeconfig.original.json");
         static bool Quiet;
+        internal static int GamePid;
+        static string ResultPath;
+        static string Step;
 
         static string LocalRoot => Path.Combine(Player.LocalAppData, Edition.Current.LocalRootName);
         internal static string LocalGuardDir => Path.Combine(LocalRoot, "guard");
@@ -81,10 +85,12 @@ namespace ModGuard.Admin
             var filtered = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
-                if ((args[i] == "--player-sid" || args[i] == "--config") && i + 1 < args.Length)
+                if ((args[i] == "--player-sid" || args[i] == "--config" || args[i] == "--game-pid" || args[i] == "--result") && i + 1 < args.Length)
                 {
                     if (args[i] == "--player-sid") Player.Sid = args[++i];
-                    else Player.ConfigOverride = args[++i];
+                    else if (args[i] == "--config") Player.ConfigOverride = args[++i];
+                    else if (args[i] == "--game-pid") GamePid = int.Parse(args[++i]);
+                    else ResultPath = args[++i];
                 }
                 else filtered.Add(args[i]);
             }
@@ -127,6 +133,8 @@ namespace ModGuard.Admin
             catch (Exception e)
             {
                 Fail(e);
+                if (ResultPath != null)
+                    try { File.WriteAllText(ResultPath, Reason(e), new UTF8Encoding(false)); } catch { }
                 return 1;
             }
         }
@@ -137,6 +145,42 @@ namespace ModGuard.Admin
             Show(Lang.T("守卫的管理程序出错了：" + e.Message, "The guard manager encountered a problem: " + e.Message,
                 "В программе управления защитником произошла ошибка: " + e.Message, "Guardの管理プログラムで問題が発生しました：" + e.Message), MbError);
         }
+
+        internal static string Reason(Exception e)
+        {
+            if (e is SetupException || e is InvalidOperationException) return e.Message;
+            if (e is UnauthorizedAccessException || e is SecurityException)
+            {
+                if (Step == null) return e.Message;
+                var steps = StepNames;
+                return Lang.T($"在“{steps[Lang.Zh]}”这一步没有权限。常见原因是杀毒软件拦住了。请在杀毒软件里允许 RimNetGuard，再点一次“一键安装”。",
+                    $"RimNetGuard does not have permission while {steps[Lang.En]}. Antivirus software may be blocking it. Allow RimNetGuard in your antivirus software, then click “Install with one click” again.",
+                    $"У RimNetGuard нет доступа на этапе «{steps[Lang.Ru]}». Возможно, его блокирует антивирус. Разрешите RimNetGuard в антивирусе и снова нажмите «Установить одним нажатием».",
+                    $"「{steps[Lang.Ja]}」の段階でRimNetGuardに権限がありません。ウイルス対策ソフトにブロックされている可能性があります。ウイルス対策ソフトでRimNetGuardを許可してから、もう一度「ワンクリックでインストール」を押してください。");
+            }
+            if (e is IOException && (e.HResult == unchecked((int)0x80070070u) || e.HResult == unchecked((int)0x80070027u)))
+                return Lang.T("磁盘空间不够，装不下守卫。请清理出一些空间，再点一次“一键安装”。",
+                    "There is not enough disk space to install the guard. Free up some space, then click “Install with one click” again.",
+                    "Недостаточно места на диске для установки защитника. Освободите место и снова нажмите «Установить одним нажатием».",
+                    "Guardをインストールするためのディスク容量が不足しています。空き容量を増やしてから、もう一度「ワンクリックでインストール」を押してください。");
+            if (Step == null) return e.Message;
+            var names = StepNames;
+            return Lang.T($"安装在“{names[Lang.Zh]}”这一步出错了：{e.Message}",
+                $"Installation failed while {names[Lang.En]}: {e.Message}",
+                $"Ошибка при {names[Lang.Ru]}: {e.Message}",
+                $"「{names[Lang.Ja]}」の段階でインストール中にエラーが発生しました：{e.Message}");
+        }
+
+        static string[] StepNames => Step switch
+        {
+            "复制守卫文件" => new[] { "复制守卫文件", "copying the guard files", "копировании файлов защитника", "Guardファイルのコピー" },
+            "复制管理程序" => new[] { "复制管理程序", "copying the manager", "копировании программы управления", "管理プログラムのコピー" },
+            "在游戏文件夹里放启动文件" => new[] { "在游戏文件夹里放启动文件", "putting the startup file in the game folder", "размещении файла запуска в папке игры", "ゲームフォルダーへの起動ファイルの配置" },
+            "修改游戏的启动设置" => new[] { "修改游戏的启动设置", "changing the game's startup settings", "изменении параметров запуска игры", "ゲームの起動設定の変更" },
+            "添加开始菜单和“设置 > 应用”里的入口" => new[] { "添加开始菜单和“设置 > 应用”里的入口", "adding entries to the Start menu and “Settings > Apps”", "добавлении пунктов в меню «Пуск» и раздел «Параметры > Приложения»", "スタートメニューと「設定 > アプリ」への項目の追加" },
+            "记录安装状态" => new[] { "记录安装状态", "saving the installation status", "сохранении состояния установки", "インストール状態の記録" },
+            _ => new[] { Step, Step, Step, Step },
+        };
 
         // The guard files shipped next to this program, when it runs from the downloaded package rather than the installed copy.
         internal static string PackagedGuard
@@ -205,12 +249,12 @@ namespace ModGuard.Admin
 
             StopMonitor();
             if (Directory.Exists(GuardDir)) Directory.Delete(GuardDir, true);
-            CopyTree(from, GuardDir);
+            ModGuard.Admin.Unlock.CopyTree(from, GuardDir);
             var selfDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             if (!Same(selfDir, AdminDir))
             {
                 if (Directory.Exists(AdminDir)) Directory.Delete(AdminDir, true);
-                CopyTree(selfDir, AdminDir);
+                ModGuard.Admin.Unlock.CopyTree(selfDir, AdminDir);
             }
             var old = Path.Combine(Root, Edition.Current.AdminExeName);
             if (File.Exists(old)) File.Delete(old);
@@ -380,18 +424,6 @@ namespace ModGuard.Admin
             {
                 Log("uninstall: could not query monitor task: " + e.Message);
                 return false;
-            }
-        }
-
-        static void CopyTree(string from, string to)
-        {
-            Directory.CreateDirectory(to);
-            foreach (var e in new DirectoryInfo(from).EnumerateFileSystemInfos())
-            {
-                if ((e.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                var dest = Path.Combine(to, e.Name);
-                if ((e.Attributes & FileAttributes.Directory) != 0) CopyTree(e.FullName, dest);
-                else File.Copy(e.FullName, dest, true);
             }
         }
 
@@ -638,26 +670,39 @@ namespace ModGuard.Admin
             if (ReadState() != null) throw new InvalidOperationException(Lang.T("已经开了进阶保护，不用再装普通模式。", "Advanced protection is already on. Normal mode is not needed.",
                 "Расширенная защита уже включена. Обычный режим устанавливать не нужно.", "進階保護はすでに有効です。通常モードをインストールする必要はありません。"));
             if (!fromGame && !AskGameClosed(game)) return 4;
+            Step = "复制守卫文件";
             Directory.CreateDirectory(LocalRoot);
             if (!Same(from, LocalGuardDir))
             {
-                if (Directory.Exists(LocalGuardDir)) Directory.Delete(LocalGuardDir, true);
-                CopyTree(from, LocalGuardDir);
+                ModGuard.Admin.Unlock.ReplaceDir(from, LocalGuardDir, h => IsOldGuard(h, GamePid));
             }
             var selfDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             if (!Same(selfDir, LocalAppDir))
             {
-                if (Directory.Exists(LocalAppDir)) Directory.Delete(LocalAppDir, true);
-                CopyTree(selfDir, LocalAppDir);
+                Step = "复制管理程序";
+                ModGuard.Admin.Unlock.ReplaceDir(selfDir, LocalAppDir, h => IsOldGuard(h, GamePid));
             }
+            Step = "在游戏文件夹里放启动文件";
             InstallStub(game, LocalGuardDir);
+            Step = "修改游戏的启动设置";
             try { AdminProfile.Current.SetHook(Path.Combine(game, Edition.Current.RuntimeConfigName), StubPath(game)); }
             catch (UnauthorizedAccessException) { throw new InvalidOperationException(Lang.T("没有权限改动游戏文件夹，可以改用“安装进阶模式”。", "There is no permission to change the game folder. Try installing advanced mode.",
                 "Нет разрешения на изменение папки игры. Попробуйте установить расширенный режим.", "ゲームフォルダーを変更する権限がありません。進階モードをインストールしてください。")); }
+            Step = "记录安装状态";
             WriteAtomic(LocalStatePath, "game=" + game + "\r\n");
+            Step = "添加开始菜单和“设置 > 应用”里的入口";
             NormalBits(true);
             Show(Text(AdminMessage.NormalInstalled), MbInfo);
             return 0;
+        }
+
+        public static bool IsOldGuard(Holder holder, int gamePid)
+        {
+            if (holder == null || holder.Pid == gamePid) return false;
+            if (!string.IsNullOrEmpty(holder.Path))
+                try { if (IsWithin(holder.Path, LocalRoot)) return true; } catch { }
+            return string.Equals(Path.GetFileName(holder.Path), Edition.Current.GameExeName, StringComparison.OrdinalIgnoreCase) &&
+                (holder.CommandLine ?? "").IndexOf(Edition.Current.WatchArg, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         internal static int Remove(string gameHint)
@@ -861,9 +906,9 @@ namespace ModGuard.Admin
         {
             if (!AskGameClosed(s.Game)) return 4;
             if (Directory.Exists(LocalGuardDir)) Directory.Delete(LocalGuardDir, true);
-            CopyTree(GuardDir, LocalGuardDir);
+            ModGuard.Admin.Unlock.CopyTree(GuardDir, LocalGuardDir);
             if (Directory.Exists(LocalAppDir)) Directory.Delete(LocalAppDir, true);
-            CopyTree(AdminDir, LocalAppDir);
+            ModGuard.Admin.Unlock.CopyTree(AdminDir, LocalAppDir);
             RestoreTrustForNormal();
             UninstallCore(s);
             InstallStub(s.Game, LocalGuardDir);

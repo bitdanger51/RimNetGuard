@@ -265,18 +265,24 @@ public sealed class InstallerMod : Verse.Mod
             result = IncompleteFilesMessage();
             return;
         }
+        var resultPath = Path.Combine(Path.GetTempPath(), "RimNetGuard-setup-" + Guid.NewGuid().ToString("N") + ".txt");
         try
         {
             var si = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Installer };
-            foreach (var a in new[] { "setup", "--game", game, "--from", from, "--from-game", "--quiet" }) si.ArgumentList.Add(a);
+            foreach (var a in new[] { "setup", "--game", game, "--from", from, "--from-game", "--quiet",
+                         "--game-pid", Process.GetCurrentProcess().Id.ToString(), "--result", resultPath }) si.ArgumentList.Add(a);
             using var p = Process.Start(si);
             if (!p.WaitForExit(60000)) { result = Lang.T("安装用的时间太长，没有完成。请重启游戏后再试一次。", "Installation took too long and did not finish. Restart the game and try again.", "Установка заняла слишком много времени и не завершилась. Перезапустите игру и попробуйте снова.", "インストールに時間がかかりすぎて完了しませんでした。ゲームを再起動してもう一度お試しください。"); return; }
             if (p.ExitCode != 0)
             {
-                result = Lang.T($"安装没有成功（代码 {p.ExitCode}）。详细原因在 %LOCALAPPDATA%\\RimNetGuard 文件夹的 admin.log 里。",
-                    $"Installation failed (code {p.ExitCode}). See admin.log in %LOCALAPPDATA%\\RimNetGuard for details.",
-                    $"Не удалось установить (код {p.ExitCode}). Подробности см. в admin.log в папке %LOCALAPPDATA%\\RimNetGuard.",
-                    $"インストールに失敗しました（コード {p.ExitCode}）。詳しくは%LOCALAPPDATA%\\RimNetGuardのadmin.logを確認してください。");
+                string text = null;
+                try { if (File.Exists(resultPath)) text = File.ReadAllText(resultPath).Trim(); } catch { }
+                result = !string.IsNullOrWhiteSpace(text)
+                    ? Lang.T("安装没有成功：", "Installation failed: ", "Не удалось установить: ", "インストールに失敗しました：") + text
+                    : Lang.T($"安装没有成功（代码 {p.ExitCode}）。详细原因在 %LOCALAPPDATA%\\RimNetGuard 文件夹的 admin.log 里。",
+                        $"Installation failed (code {p.ExitCode}). See admin.log in %LOCALAPPDATA%\\RimNetGuard for details.",
+                        $"Не удалось установить (код {p.ExitCode}). Подробности см. в admin.log в папке %LOCALAPPDATA%\\RimNetGuard.",
+                        $"インストールに失敗しました（コード {p.ExitCode}）。詳しくは%LOCALAPPDATA%\\RimNetGuardのadmin.logを確認してください。");
                 return;
             }
             result = null;
@@ -288,6 +294,7 @@ public sealed class InstallerMod : Verse.Mod
                 (Current.ProgramState == ProgramState.Playing ? Lang.T("没有存档的进度会丢失。", " Unsaved progress will be lost.", " Несохранённый прогресс будет потерян.", " 保存していない進行状況は失われます。") : ""), GenCommandLine.Restart));
         }
         catch (Exception e) { result = Lang.T("安装没有成功：" + e.Message, "Installation failed: " + e.Message, "Не удалось установить: " + e.Message, "インストールに失敗しました：" + e.Message); }
+        finally { try { File.Delete(resultPath); } catch { } }
     }
 
     static readonly Color Gray = new(0.72f, 0.72f, 0.72f), Red = new(0.95f, 0.4f, 0.35f);
